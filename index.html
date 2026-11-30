@@ -4903,7 +4903,7 @@ function setView(cx,cy,w,region='',travel=false){
   const h=w*(svg.clientHeight && svg.clientWidth ? svg.clientHeight/svg.clientWidth : MAP_H/MAP_W);
   const target={x:cx-w/2,y:cy-h/2,w,h};
   if(!travel || matchMedia('(prefers-reduced-motion: reduce)').matches || !svg.clientWidth){
-    vb=target;renderMap();return;
+    vb=target;scheduleRenderMap();return;
   }
   svg.classList.add('travelling');
   const start=performance.now();
@@ -4965,6 +4965,12 @@ function mapScale(svg) {
   bar.style.width=(distance/kmPerPixel)+'px';
   bar.textContent=distance>=1 ? distance+' km' : Math.round(distance*1000)+' m';
   document.getElementById('sheet-centre').textContent=latitude.toFixed(2)+'° N  '+(16.75+(vb.x+vb.w/2)/132).toFixed(2)+'° E';
+}
+let mapRenderPending=false;
+function scheduleRenderMap(){
+  if(mapRenderPending) return;
+  mapRenderPending=true;
+  requestAnimationFrame(() => { mapRenderPending=false; renderMap(); });
 }
 function renderMap(){
   const svg=$('#map');
@@ -5055,7 +5061,7 @@ function initMap(){
     const mx = vb.x + (e.clientX - rect.left) / rect.width * vb.w, my = vb.y + (e.clientY - rect.top) / rect.height * vb.h;
     const dy = Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode === 1 ? 20 : 1)));   /* v19: jemnejší zoom */
     const nw = Math.min(MAP_W * 1.2, Math.max(8, vb.w * Math.exp(dy * .0022))), nh = nw * vb.h / vb.w;
-    vb = { x: mx - (mx - vb.x) * nw / vb.w, y: my - (my - vb.y) * nh / vb.h, w:nw, h:nh }; renderMap();
+    vb = { x: mx - (mx - vb.x) * nw / vb.w, y: my - (my - vb.y) * nh / vb.h, w:nw, h:nh }; scheduleRenderMap();
   }, { passive:false });
   svg.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); pickAt(e.target); } });
 }
