@@ -465,13 +465,10 @@ form.panel{display:grid;gap:12px}
 .modal-body h2{margin:0}
 .modal-close{position:absolute;top:12px;right:12px;z-index:3;background:rgba(0,0,0,.45);border-color:rgba(255,255,255,.25);color:#fff}
 
-/* ===== Lišta aktívnej trasy + oznámenie ===== */
-#routeBar{position:fixed;left:0;right:0;bottom:0;z-index:50;background:rgba(8,14,11,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--glass-line);color:#fff;display:flex;align-items:center;gap:10px;padding:10px 14px;min-height:66px;box-shadow:0 -8px 30px rgba(0,0,0,.35)}
-#routeBar .info{flex:1;min-width:0;font-size:.92rem}
-#routeBar .info small{color:var(--glow);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:.66rem}
-#routeBar .info b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(min-width:900px){#routeBar{left:auto;right:20px;bottom:20px;width:440px;border-radius:20px;border:1px solid var(--glass-line)}body{padding-bottom:20px}}
-#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:70;background:var(--ink);color:var(--on-light);padding:.7em 1.15em;border-radius:var(--radius-pill);box-shadow:0 8px 30px rgba(0,0,0,.4);font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;max-width:92vw;text-align:center}
+/* ===== Aktívna trasa (v menu) + oznámenie ===== */
+.dr-route-status{margin-top:6px;padding-top:14px;border-top:1px solid var(--line)}
+.dr-route-status small{display:block;font:700 .68rem var(--font-body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:2px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;background:var(--ink);color:var(--on-light);padding:.7em 1.15em;border-radius:var(--radius-pill);box-shadow:0 8px 30px rgba(0,0,0,.4);font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;max-width:92vw;text-align:center}
 #toast.on{opacity:1}
 
 /* ===== Pätička ===== */
@@ -609,7 +606,6 @@ header::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;
 .map-zoom .icon-btn{background:var(--surface);border-radius:2px}
 .m-label{stroke:#f1eee6}
 .m-city{fill:rgba(31,42,36,.55)}
-#routeBar{background:rgba(31,42,36,.94);box-shadow:none}
 footer{background:var(--forest)}
 legend{color:var(--brand)}
 .result{border-left-color:var(--brand)}
@@ -646,7 +642,7 @@ body::before{background-position:0 0,0 var(--contour-y,0px)}
 .route-card:focus-visible,#mainNav button:focus-visible,summary:focus-visible{
   outline:2px solid var(--brand-dark);outline-offset:3px}
 .chip:focus-visible{outline-offset:-3px}
-#routeBar :focus-visible,footer :focus-visible,.banner :focus-visible{outline:2px solid var(--solid);outline-offset:3px}
+footer :focus-visible,.banner :focus-visible{outline:2px solid var(--solid);outline-offset:3px}
 
 #siteHeader{position:sticky;top:0;background:rgba(243,238,229,.94)}
 #mainNav{padding-block:6px}
@@ -858,9 +854,6 @@ label.field,.f-label{font-size:.875rem}
 .route-item small{display:inline-block;margin-top:8px;font-size:.8125rem;line-height:1.5}
 .stop-list li{background:var(--bg);padding:10px 8px;border-color:var(--line)}
 .stop-list .n{font-size:.875rem}
-#routeBar{border-radius:10px;padding:12px 14px}
-#routeBar .info small{font-size:.75rem}
-
 @media(min-width:1100px){
   .map-layout{grid-template-columns:minmax(0,1.9fr) minmax(320px,1fr)}
   .my-layout{grid-template-columns:300px minmax(0,1fr)}
@@ -942,7 +935,6 @@ footer p{max-width:90ch;font-size:.875rem;color:var(--bg)}
   .expedition-tools b{font-size:1.12rem;letter-spacing:-.04em}
   #page-pridat fieldset{padding:16px}
   .stop-list li{padding-inline:6px}
-  #routeBar{border-radius:0;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 }
 /* Plynulé nadväzovanie sekcií. Hero nemá v tomto bloku žiadny selektor. */
 :root {
@@ -1123,10 +1115,10 @@ body:has(#page-domov.active) > footer {
 .section-head .eyebrow { color: var(--ink-soft); }
 .featured .eyebrow { color: var(--bg); }
 .featured h3 { letter-spacing: -.055em; }
-.page > section, .expedition-tools, #modal, #routeBar, footer { letter-spacing: -.018em; }
+.page > section, .expedition-tools, #modal, footer { letter-spacing: -.018em; }
 .page > section :is(.tag,.f-label,.coord,.badge,.chip), .timeline b { letter-spacing: -.018em; }
 .cover-title small, .strava small, .section-head p,
-.page > section .btn, #modal .btn, #routeBar .btn { letter-spacing: -.025em; }
+.page > section .btn, #modal .btn { letter-spacing: -.025em; }
 
 /* Hlavička stále zaberá rovnaké miesto v dokumente. */
 body:has(#page-domov.active) {
@@ -1159,7 +1151,7 @@ body:has(#page-domov.active) #siteHeader.at-top {
 
 /* Čitateľné sekundárne akcie na svetlom aj tmavom podklade. */
 .page > section .btn.ghost:not([href^="tel:"]), #modal .btn.ghost,
-.featured .btn.on-dark, #routeBar .btn.on-dark, #banner .link,
+.featured .btn.on-dark, #banner .link,
 #page-domov > section:first-of-type .section-head .btn.ghost {
   min-height: 44px;
   padding: .45em .38em;
@@ -1173,7 +1165,7 @@ body:has(#page-domov.active) #siteHeader.at-top {
   letter-spacing: -.025em;
 }
 .page > section .btn.ghost:not([href^="tel:"]):hover, #modal .btn.ghost:hover,
-.featured .btn.on-dark:hover, #routeBar .btn.on-dark:hover, #banner .link:hover,
+.featured .btn.on-dark:hover, #banner .link:hover,
 #page-domov > section:first-of-type .section-head .btn.ghost:hover {
   background: transparent;
   text-decoration-thickness: 2px;
@@ -1856,6 +1848,10 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
       <button class="dr-main dr-small" data-goto="pridat">Pošli tip na chatu</button>
       <a class="dr-sos" href="tel:18300">V núdzi: <b>18 300</b> (HZS)</a>
     </div>
+    <div class="dr-route-status">
+      <small>Aktívna trasa</small>
+      <button type="button" class="dr-main dr-small" data-goto="mapa"><b id="barName">—</b></button>
+    </div>
   </nav>
 </aside>
 
@@ -2370,13 +2366,6 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
   <div class="modal" id="modal"><button class="icon-btn modal-close" id="modalClose" aria-label="Zavrieť">✕</button><div id="modalContent"></div></div>
 </div>
 
-<!-- lišta aktívnej trasy -->
-<aside id="routeBar" aria-label="Aktívna trasa">
-  <span style="font-size:1.4rem" aria-hidden="true">🗺</span>
-  <div class="info"><small>Aktívna trasa</small><b id="barName">—</b></div>
-  <button class="btn small on-dark" data-goto="mapa">Mapa</button>
-  <button class="btn small" data-goto="moje">Upraviť</button>
-</aside>
 <div id="toast" role="status" aria-live="polite"></div>
 
 
