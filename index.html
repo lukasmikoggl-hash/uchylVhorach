@@ -4825,8 +4825,8 @@ function renderMyRoutes(){
   $('#routeEditor').innerHTML = `<div class="editor">
     <label class="field">Názov trasy<input id="edName" value="${esc(r.name)}" maxlength="80"></label>
     <div class="two" style="gap:12px">
-      <label class="field">Termín (začiatok)<input type="date" id="edDate" value="${esc(r.date)}"></label>
-      <label class="field">Celkom vzdušnou čiarou<input value="${routeKm(r.stops).toFixed(1)} km" disabled></label>
+      <label class="field">Termín<input type="date" id="edDate" value="${esc(r.date)}"></label>
+      <label class="field">Počet zastávok<input value="${r.stops.length}" disabled></label>
     </div>
     <label class="field">Poznámky (partia, doprava, výbava…)<textarea id="edNote" maxlength="1000">${esc(r.note)}</textarea></label>
     <div><h3>Zastávky</h3><div id="edStops">${stopListHTML(r)}</div>
