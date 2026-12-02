@@ -1786,8 +1786,28 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
 .rs-item img,.rs-item video{height:auto!important;aspect-ratio:auto}
 .rs-item button{height:auto!important}
 @media(max-width:700px){.rs-grid{columns:2 140px}}
+
+#routeAccount{margin:0 0 clamp(20px,4vw,48px);padding:clamp(16px,3vw,30px);border-block:1px solid var(--line)}
+#routeAccount h3,#publicRoutes h3{margin:0 0 .45em}
+#accountFields{display:flex;align-items:end;flex-wrap:wrap;gap:12px;border:0;margin:0;padding:0;min-width:0}
+#accountFields label{flex:1 1 190px}
+#accountFields input{width:100%;min-width:0}
+#routeAccount [hidden],#publicRoutes [hidden]{display:none!important}
+#accountStatus:empty,#publicRouteStatus:empty{display:none}
+#accountIdentity{display:flex;align-items:center;gap:1em;flex-wrap:wrap}
+#accountEmail,.shared-plan{overflow-wrap:anywhere}
+.route-sharing{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:8px 12px}
+.route-sharing input{width:auto;accent-color:var(--brand)}
+.route-sharing small{grid-column:2}
+#publicRoutes{margin-top:clamp(36px,6vw,88px);padding-top:2rem;border-top:1px solid var(--line)}
+#publicRouteList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:20px}
+.shared-plan{border-top:2px solid var(--forest);padding:16px 0}
+.shared-plan h4{font-size:1.2rem;margin:.5rem 0}
+.shared-plan p{margin:0 0 .5rem}
+.shared-plan ol{padding-left:1.8em}
 </style>
 
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="sheet-defs" aria-hidden="true" focusable="false"><defs><image id="photo-alpine" width="1333" height="1000" href="img/sheet-alpine.webp"/>
@@ -2043,6 +2063,13 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
         </div>
         <div class="grid" id="routeGrid"></div>
       </div>
+      <div id="publicRoutes" aria-labelledby="publicRoutesTitle">
+        <div class="rr-head"><h3 id="publicRoutesTitle">Verejné trasy turistov</h3>
+          <button type="button" class="sf-reset" id="publicRefresh">Obnoviť zoznam</button></div>
+        <p class="muted" role="status" id="publicRouteStatus"></p>
+        <div id="publicRouteList"></div>
+        <button type="button" class="btn ghost" id="publicMore" hidden>Ďalšie trasy</button>
+      </div>
     </div>
   </section>
 </div>
@@ -2123,7 +2150,22 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
   <section>
     <div class="wrap">
       <div class="section-head"><span class="eyebrow">Tvoj plán</span><h2>Moje trasy</h2>
-        <p>Ukladá sa automaticky v tomto prehliadači — rozpracovaný plán ti nezmizne, keď ho prerušíš.</p></div>
+        <p id="routeStorage">Trasy sa ukladajú v tomto prehliadači.</p></div>
+      <div id="routeAccount" aria-labelledby="accountTitle">
+        <h3 id="accountTitle">Účet turistu</h3>
+        <form id="accountForm" method="post">
+          <fieldset id="accountFields" disabled aria-label="Prihlásenie alebo registrácia">
+            <label class="field">E-mail<input id="accountLoginEmail" type="email" autocomplete="username" required></label>
+            <label class="field">Heslo<input id="accountPassword" type="password" autocomplete="current-password" required></label>
+            <button class="btn" type="submit">Prihlásiť</button>
+            <button class="btn ghost" type="submit" id="accountRegister">Registrovať</button>
+          </fieldset>
+        </form>
+        <div id="accountIdentity" hidden><span>Prihlásený účet · <b id="accountEmail"></b></span><button type="button" class="btn ghost small" id="accountLogout">Odhlásiť</button></div>
+        <p id="accountStatus" role="status" class="muted"></p>
+        <button type="button" id="routeRetry" class="btn small ghost" hidden>Skúsiť znova</button>
+        <button type="button" id="routeReload" class="btn small ghost" hidden>Načítať verziu z účtu</button>
+      </div>
       <div class="my-layout">
         <div>
           <button class="btn" id="newRoute" style="width:100%;margin-bottom:12px">+ Nová trasa</button>
@@ -2991,10 +3033,11 @@ function showPage(p){
   $$('#mainNav button').forEach(b => b.classList.toggle('active', b.dataset.goto === p));
   const act = $('#mainNav button.active');
   if(act) $('#mainNav').scrollTo({ left: act.offsetLeft - 24, behavior:'smooth' });   // aktívna položka viditeľná
-  try{ history.replaceState(null, '', '#' + p); }catch(e){}
+  try{ if(!keepAuthHash) history.replaceState(null, '', '#' + p); }catch(e){}
   window.scrollTo(0, 0);
   if(p === 'mapa') renderMap();
   if(p === 'moje') renderMyRoutes();
+  if(p === 'trasy') void loadPublicRoutes();
   if(p === 'projekt') requestAnimationFrame(() => $$('.fill').forEach(f => f.style.width = f.dataset.w + '%'));
   if(p === 'domov') startCarousel(); else stopCarousel();
 }
@@ -4753,27 +4796,326 @@ function openRoute(id){
 })();
 function saveSuggestion(id){
   const t = TRASY.find(x => x.id === id);
-  newRoute(t.nazov, t.zastavky.filter(placeById));
+  if(!newRoute(t.nazov, t.zastavky.filter(placeById))) return;
   toast(`„${t.nazov}“ je uložená v Mojich trasách`);
 }
 
 /* ===== Moje trasy — dátový model (ukladá sa automaticky) =====
    trasa = { id, name, date, note, stops:[id miesta] } */
-const state = store.get('uvh_routes_v2', { routes:[], activeId:null });
-state.routes.forEach(r => r.stops = r.stops.filter(placeById));            // odstráni neexistujúce miesta
-const save = () => store.set('uvh_routes_v2', state);
+/* Účty a trasy. Obe hodnoty sú verejné údaje z Project Settings → API. */
+const SUPABASE_URL = 'https://hwagztgijnvypvuqgkgk.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_eJjFbLq7ZxdiPwkKBWUwqw_AsinhKcC';
+const hasRouteConfig = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+const authReturn = /(?:^#|&)(?:access_token|error_description|error)=/.test(location.hash);
+let keepAuthHash = hasRouteConfig && authReturn;
+const localRouteKey = 'uvh_routes_v2';
+function readLocalRoutes(){
+  const local = store.get(localRouteKey, {routes:[], activeId:null});
+  local.routes.forEach(r => r.stops = r.stops.filter(placeById));
+  return local;
+}
+let state = readLocalRoutes();
+let routeClient = null, account = null, sessionKnown = !hasRouteConfig, authBusy = false;
+let publicRequest = 0, publicOffset = 0;
+const routeFields = 'id,name,note,date,stops,is_public,updated_at';
+const canEditRoutes = () => sessionKnown && (!account || account.ready);
+function accountStatus(text){
+  $('#accountStatus').textContent = text;
+}
+function updateAccountUI(){
+  $('#accountForm').hidden = !!account;
+  $('#accountIdentity').hidden = !account;
+  $('#accountEmail').textContent = account?.user.email || '';
+  $('#accountFields').disabled = !!account || !routeClient || !sessionKnown || authBusy;
+  $('#accountLogout').disabled = authBusy;
+  $('#routeEditor').inert = !canEditRoutes();
+  $('#newRoute').disabled = !canEditRoutes();
+  $('#routeStorage').textContent = account
+    ? 'Trasy sa ukladajú do tvojho účtu. Novú trasu vidíš iba ty, kým ju nezverejníš.'
+    : 'Tvoje trasy sa ukladajú v tomto prehliadači. Po prihlásení môžeš plánovať aj z iného zariadenia.';
+  $('#routeRetry').hidden = !account?.error || account.conflict;
+  $('#routeReload').hidden = !account?.conflict;
+}
+function redrawOwner(){
+  confirmDelete = false;
+  renderMyRoutes();
+  renderMapSide();
+  refreshRoutes();
+  renderFeed();
+  updateAccountUI();
+}
+function rowToRoute(row){
+  return {id:row.id, name:row.name, note:row.note || '', date:row.date || '',
+    stops:Array.isArray(row.stops) ? row.stops.filter(placeById) : [], is_public:row.is_public};
+}
+function writeFields(r){
+  return {name:r.name, note:r.note || '', date:r.date || null, stops:[...r.stops], is_public:!!r.is_public};
+}
+async function loadOwnRoutes(owner){
+  owner.ready = false;
+  owner.error = '';
+  updateAccountUI();
+  accountStatus('Načítavam tvoje trasy…');
+  try {
+    const rows = [];
+    for(let offset = 0; ; offset += 100){
+      const {data,error} = await routeClient.from('routes').select(routeFields)
+        .eq('user_id',owner.user.id).order('created_at',{ascending:false}).order('id').range(offset,offset+99);
+      if(owner !== account) return;
+      if(error) throw error;
+      rows.push(...data);
+      if(data.length < 100) break;
+    }
+    const routes = rows.map(rowToRoute);
+    owner.versions = new Map(rows.map(row => [row.id, row.updated_at]));
+    state = {routes, activeId:routes.some(r => r.id === state.activeId) ? state.activeId : routes[0]?.id || null};
+    owner.ready = true;
+    accountStatus('Trasy v účte sú načítané.');
+    redrawOwner();
+  } catch {
+    if(owner !== account) return;
+    owner.error = 'Trasy sa nepodarilo načítať. Skontroluj pripojenie a skús to znova.';
+    accountStatus(owner.error);
+    updateAccountUI();
+  }
+}
+function acceptSession(session){
+  const user = session?.user;
+  if(sessionKnown && user?.id === account?.user.id) return;
+  sessionKnown = true;
+  if(account) clearTimeout(account.timer);
+  if($('#postForm')) closeModal();
+  account = user ? {user, ready:false, versions:new Map(), attempted:new Set(), dirty:new Set(), running:null, timer:0, error:'', conflict:false} : null;
+  state = user ? {routes:[], activeId:null} : readLocalRoutes();
+  redrawOwner();
+  if(account) void loadOwnRoutes(account);
+  else accountStatus('');
+  if($('#page-trasy').classList.contains('active')) void loadPublicRoutes();
+}
+// Jeden rozpracovaný zápis na účet. Novšie úpravy ostávajú vo fronte až do potvrdenia.
+function save(id){
+  if(!account) return store.set(localRouteKey, state);
+  if(!account.ready || !id) return;
+  account.dirty.add(id);
+  if(account.error) return;
+  accountStatus('Ukladám zmeny…');
+  clearTimeout(account.timer);
+  const owner = account;
+  owner.timer = setTimeout(() => flushOwnRoutes(owner), 360);
+}
+async function writeOne(owner,id){
+  const route = state.routes.find(r => r.id === id);
+  const version = owner.versions.get(id);
+  const table = () => routeClient.from('routes');
+  const owned = query => query.eq('user_id',owner.user.id).eq('id',id);
+  if(!route && !version && !owner.attempted.has(id)) return;
+  const fields = route ? writeFields(route) : null;
+  const stamp = new Date(Math.max(Date.now(), (version ? Date.parse(version) : 0) + 1)).toISOString();
+  let query;
+  if(!route){
+    query = owned(table().delete());
+    if(version) query = query.eq('updated_at',version);
+  } else if(version){
+    query = owned(table().update({...fields, updated_at:stamp})).eq('updated_at',version);
+  } else {
+    owner.attempted.add(id);
+    query = table().insert({id, user_id:owner.user.id, ...fields, updated_at:stamp});
+  }
+  const {data,error} = await query.select('id,updated_at').maybeSingle();
+  if(account !== owner) return;
+  if(error && error.code !== '23505') throw error;
+  if(!data){
+    // Po strate odpovede môže byť operácia už uložená. Over výsledok pred ďalším zápisom.
+    const check = await owned(table().select(routeFields)).maybeSingle();
+    if(check.error) throw check.error;
+    if(check.data && fields && Object.keys(fields).every(k => JSON.stringify(check.data[k]) === JSON.stringify(fields[k]))){
+      owner.versions.set(id,check.data.updated_at);
+      return;
+    }
+    if(route || check.data){
+      owner.conflict = true;
+      throw new Error('conflict');
+    }
+  }
+  if(route) owner.versions.set(id,data.updated_at);
+  else owner.versions.delete(id);
+  owner.attempted.delete(id);
+}
+function flushOwnRoutes(owner){
+  if(!owner || owner !== account || !owner.ready || owner.error) return Promise.resolve();
+  clearTimeout(owner.timer);
+  if(owner.running) return owner.running;
+  owner.running = (async () => {
+    while(owner === account && owner.dirty.size){
+      const id = owner.dirty.values().next().value;
+      owner.dirty.delete(id);
+      try { await writeOne(owner,id); }
+      catch {
+        if(owner !== account) return;
+        owner.dirty.add(id);
+        owner.error = owner.conflict
+          ? 'Trasa sa zmenila na inom zariadení. Pred načítaním verzie z účtu si skopíruj svoje rozpracované zmeny.'
+          : 'Zmeny ešte nie sú uložené. Skontroluj pripojenie a zopakuj uloženie.';
+        accountStatus(owner.error);
+        toast(owner.error);
+        updateAccountUI();
+        return;
+      }
+    }
+    if(owner === account){
+      accountStatus('Všetky zmeny sú uložené v účte.');
+      if($('#page-trasy').classList.contains('active')) void loadPublicRoutes();
+    }
+  })().finally(() => { owner.running = null; });
+  return owner.running;
+}
+function authError(error){
+  const code = error?.code;
+  if(code === 'invalid_credentials') return 'E-mail alebo heslo nesedí.';
+  if(code === 'email_not_confirmed') return 'Najprv potvrď registráciu cez odkaz v e-maile.';
+  if(code === 'user_already_exists' || code === 'email_exists') return 'Tento účet už existuje. Skús sa prihlásiť.';
+  if(code === 'weak_password') return 'Zvoľ dlhšie heslo s rôznymi znakmi.';
+  if(code === 'over_request_rate_limit' || code === 'over_email_send_rate_limit') return 'Príliš veľa pokusov. Skús to o chvíľu.';
+  if(code === 'email_address_invalid' || code === 'validation_failed') return 'Skontroluj e-mailovú adresu a heslo.';
+  return 'Požiadavka sa nepodarila. Skontroluj pripojenie a skús to znova.';
+}
+async function submitAccount(e){
+  e.preventDefault();
+  if(!routeClient || account || authBusy) return;
+  const register = e.submitter?.id === 'accountRegister';
+  authBusy = true;
+  updateAccountUI();
+  accountStatus(register ? 'Vytváram účet…' : 'Prihlasujem…');
+  try {
+    const auth = routeClient.auth;
+    const email = $('#accountLoginEmail').value.trim();
+    const result = register
+      ? await auth.signUp({email, password:$('#accountPassword').value, options:{emailRedirectTo:location.origin + location.pathname}})
+      : await auth.signInWithPassword({email, password:$('#accountPassword').value});
+    if(result.error) throw result.error;
+    $('#accountPassword').value = '';
+    if(register && !result.data.session) accountStatus('Ak e-mail ešte nemá účet, príde ti potvrdzovací odkaz. Ak účet už máš, prihlás sa.');
+  } catch(error){ accountStatus(authError(error)); }
+  finally { authBusy = false; updateAccountUI(); }
+}
+async function logoutAccount(){
+  if(!account || authBusy) return;
+  authBusy = true;
+  updateAccountUI();
+  try {
+    const owner = account;
+    await flushOwnRoutes(owner);
+    if(owner !== account) return;
+    if(owner.dirty.size && !window.confirm('Niektoré zmeny sa neuložili. Chceš ich zahodiť a odhlásiť sa?')) return;
+    const wasReady = owner.ready;
+    owner.ready = false;
+    updateAccountUI();
+    const {error} = await routeClient.auth.signOut({scope:'local'});
+    if(error) { owner.ready = wasReady; throw error; }
+  } catch(error){ accountStatus(authError(error)); }
+  finally { authBusy = false; updateAccountUI(); }
+}
+async function loadPublicRoutes(append=false){
+  const token = ++publicRequest;
+  const list = $('#publicRouteList'), msg = $('#publicRouteStatus'), more = $('#publicMore');
+  const start = append ? publicOffset : 0, size = 24;
+  if(!append){ publicOffset = 0; list.replaceChildren(); }
+  more.hidden = true;
+  if(!routeClient){ msg.textContent = 'Zdieľanie trás zatiaľ nie je pripojené.'; return; }
+  msg.textContent = 'Načítavam verejné trasy…';
+  try {
+    const {data,error} = await routeClient.from('routes').select('id,user_id,name,stops').eq('is_public',true)
+      .order('created_at',{ascending:false}).order('id').range(start,start+size);
+    if(token !== publicRequest) return;
+    if(error) throw error;
+    const page = data.slice(0,size);
+    const authors = new Map();
+    if(page.length){
+      // Obe tabuľky odkazujú na auth.users, medzi nimi nie je priamy cudzí kľúč.
+      const profiles = await routeClient.from('profiles').select('id,display_name').in('id',[...new Set(page.map(r => r.user_id))]);
+      if(token !== publicRequest) return;
+      if(profiles.error) throw profiles.error;
+      profiles.data.forEach(p => authors.set(p.id,p.display_name));
+    }
+    for(const r of page){
+      const stops = Array.isArray(r.stops) ? r.stops : [];
+      list.insertAdjacentHTML('beforeend', `<article class="shared-plan">
+        <p class="muted">${esc(authors.get(r.user_id) || 'Turista')}</p><h4>${esc(r.name)}</h4>
+        <p>Počet zastávok · ${stops.length}</p>
+        ${stops.length ? '<ol>' + stops.map(id => '<li>' + esc(placeById(id)?.nazov || 'Miesto mimo aktuálneho zoznamu') + '</li>').join('') + '</ol>' : ''}
+      </article>`);
+    }
+    publicOffset = start + page.length;
+    more.hidden = data.length <= size;
+    msg.textContent = publicOffset ? '' : 'Zatiaľ nikto nezverejnil trasu.';
+  } catch {
+    if(token !== publicRequest) return;
+    msg.textContent = 'Verejné trasy sa nepodarilo načítať. Skús obnoviť zoznam.';
+    more.hidden = !append;
+  }
+}
+function initRouteAccounts(){
+  $('#accountForm').addEventListener('submit',submitAccount);
+  $('#accountLogout').addEventListener('click',logoutAccount);
+  $('#routeRetry').addEventListener('click',() => {
+    if(!account || account.conflict) return;
+    account.error = '';
+    updateAccountUI();
+    if(account.ready) void flushOwnRoutes(account);
+    else void loadOwnRoutes(account);
+  });
+  $('#routeReload').addEventListener('click',() => {
+    if(!account || !window.confirm('Zahodiť neuložené zmeny v účte na tomto zariadení a načítať trasy zo servera?')) return;
+    const user = account.user;
+    sessionKnown = false;
+    acceptSession({user});
+  });
+  $('#publicRefresh').addEventListener('click',() => loadPublicRoutes());
+  $('#publicMore').addEventListener('click',() => loadPublicRoutes(true));
+  window.addEventListener('beforeunload',event => {
+    if(account && (account.running || account.dirty.size)){
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  });
+  if(hasRouteConfig && window.supabase){
+    try {
+      routeClient = window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+      // Klient musí spracovať potvrdzovací odkaz skôr, než navigácia prepíše fragment URL.
+      routeClient.auth.onAuthStateChange((event,session) => {
+        setTimeout(() => {
+          acceptSession(session);
+          if(keepAuthHash){
+            keepAuthHash = false;
+            showPage('moje');
+            if(!session) accountStatus('Odkaz už nemusí byť platný. Skús sa prihlásiť alebo zopakuj registráciu.');
+          }
+        },0);
+      });
+    } catch { routeClient = null; }
+  }
+  if(!routeClient){
+    sessionKnown = true;
+    keepAuthHash = false;
+    accountStatus(hasRouteConfig ? 'Prihlásenie sa nepodarilo načítať. Lokálne plánovanie je dostupné.' : 'Účty zatiaľ nie sú pripojené. Trasu si môžeš uložiť do tohto prehliadača.');
+  }
+  updateAccountUI();
+  if($('#page-trasy').classList.contains('active')) void loadPublicRoutes();
+}
 const activeRoute = () => state.routes.find(r => r.id === state.activeId) || null;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 function newRoute(name, stops=[]){
-  const r = { id:uid(), name: name || 'Nová trasa ' + (state.routes.length + 1), date:'', note:'', stops:[...stops] };
-  state.routes.unshift(r); state.activeId = r.id; save(); refreshRoutes();
+  if(!canEditRoutes()){ toast('Počkaj na načítanie trás účtu alebo skontroluj stav v Mojich trasách.'); return null; }
+  const r = { id:account ? crypto.randomUUID() : uid(), name: name || 'Nová trasa ' + (state.routes.length + 1), date:'', note:'', stops:[...stops] };
+  state.routes.unshift(r); state.activeId = r.id; save(r.id); refreshRoutes();
   return r;
 }
 function addStop(id){
+  if(!canEditRoutes()){ toast('Trasy sa ešte načítavajú.'); return; }
   const r = activeRoute() || newRoute();
   if(r.stops[r.stops.length - 1] === id){ toast('Toto miesto už je posledné v trase.'); return; }
-  r.stops.push(id); save(); refreshRoutes();
+  r.stops.push(id); save(r.id); refreshRoutes();
   toast(`Pridané do „${r.name}“`);
 }
 function refreshRoutes(){
@@ -4793,12 +5135,12 @@ function stopListHTML(r){
   }).join('')}</ol>`;
 }
 function handleStopClick(e){
-  const r = activeRoute(); if(!r) return;
+  const r = activeRoute(); if(!canEditRoutes() || !r) return;
   const mv = e.target.closest('[data-mv]'), rm = e.target.closest('[data-rm]');
   if(mv){ const i = +mv.dataset.mv, j = i + +mv.dataset.dir; if(j < 0 || j >= r.stops.length) return; [r.stops[i], r.stops[j]] = [r.stops[j], r.stops[i]]; }
   else if(rm) r.stops.splice(+rm.dataset.rm, 1);
   else return;
-  save(); refreshRoutes();
+  save(r.id); refreshRoutes();
 }
 function routeTips(r){
   const tips = [], first = placeById(r.stops[0]);
@@ -4817,6 +5159,11 @@ function renderRouteItems(){
 let confirmDelete = false;
 function renderMyRoutes(){
   renderRouteItems();
+  if(!canEditRoutes()){
+    $('#routeEditor').textContent = account?.error || 'Načítavam trasy…';
+    $('#plan-sheet').replaceChildren();
+    return;
+  }
   const r = activeRoute();
   const sheet=$('#plan-sheet');
   sheet.innerHTML=r?.stops.length ? `<button type="button" class="plan-preview">${routeInset({zastavky:r.stops})}<span>Otvoriť zastávky na mape ↗</span></button>` : '';
@@ -4828,6 +5175,8 @@ function renderMyRoutes(){
       <label class="field">Termín<input type="date" id="edDate" value="${esc(r.date)}"></label>
       <label class="field">Počet zastávok<input value="${r.stops.length}" disabled></label>
     </div>
+    ${account ? `<label class="route-sharing"><input type="checkbox" id="edPublic" ${r.is_public ? 'checked' : ''}>
+      <span>Zverejniť túto trasu</span><small class="muted">Verejná trasa je prístupná komukoľvek vrátane termínu a poznámok. V zozname sa zobrazí tvoje verejné meno a zastávky.</small></label>` : ''}
     <label class="field">Poznámky (partia, doprava, výbava…)<textarea id="edNote" maxlength="1000">${esc(r.note)}</textarea></label>
     <div><h3>Zastávky</h3><div id="edStops">${stopListHTML(r)}</div>
       <div class="row"><select id="edAdd" style="flex:1;min-width:200px">${options}</select><button class="btn small" id="edAddBtn">+ Pridať</button></div></div>
@@ -4839,17 +5188,18 @@ function renderMyRoutes(){
       <button class="btn ghost" id="edDup">Duplikovať</button>
       <button class="btn ${confirmDelete ? 'danger' : 'ghost'}" id="edDel">${confirmDelete ? 'Naozaj zmazať?' : 'Zmazať'}</button>
     </div></div>`;
-  $('#edName').addEventListener('input', e => { r.name = e.target.value || 'Bez názvu'; save(); refreshBarOnly(); });
+  $('#edPublic')?.addEventListener('change', e => { r.is_public = e.target.checked; save(r.id); });
+  $('#edName').addEventListener('input', e => { r.name = e.target.value || 'Bez názvu'; save(r.id); refreshBarOnly(); });
   $('#edName').addEventListener('change', renderRouteItems);
-  $('#edDate').addEventListener('change', e => { r.date = e.target.value; save(); renderRouteItems(); });
-  $('#edNote').addEventListener('input', e => { r.note = e.target.value; save(); });
+  $('#edDate').addEventListener('change', e => { r.date = e.target.value; save(r.id); renderRouteItems(); });
+  $('#edNote').addEventListener('input', e => { r.note = e.target.value; save(r.id); });
   $('#edStops').addEventListener('click', handleStopClick);
   $('#edAddBtn').addEventListener('click', () => addStop($('#edAdd').value));
-  $('#edDup').addEventListener('click', () => { const c = newRoute(r.name + ' (kópia)', r.stops); c.note = r.note; c.date = r.date; save(); toast('Trasa skopírovaná'); });
+  $('#edDup').addEventListener('click', () => { const c = newRoute(r.name + ' (kópia)', r.stops); c.note = r.note; c.date = r.date; save(c.id); toast('Trasa skopírovaná'); });
   $('#edDel').addEventListener('click', () => {
     if(!confirmDelete){ confirmDelete = true; renderMyRoutes(); return; }        // dvojkrokové potvrdenie
     state.routes = state.routes.filter(x => x.id !== r.id);
-    state.activeId = state.routes[0]?.id || null; confirmDelete = false; save(); refreshRoutes(); renderMyRoutes(); toast('Trasa zmazaná');
+    state.activeId = state.routes[0]?.id || null; confirmDelete = false; save(r.id); refreshRoutes(); renderMyRoutes(); toast('Trasa zmazaná');
   });
 }
 const refreshBarOnly = () => { const r = activeRoute(); if(r) $('#barName').textContent = `${r.name} · ${r.stops.length} zastávok`; };
@@ -4867,7 +5217,7 @@ $('#plan-sheet').addEventListener('click', e=>{
   const svg=$('#map');
   setView(left+dx/2,top+dy/2,Math.max(18,dx*1.6,dy*1.6*svg.clientWidth/(svg.clientHeight||420)),'',true);
 });
-$('#newRoute').addEventListener('click', () => { confirmDelete = false; newRoute(); renderMyRoutes(); $('#edName').select(); });
+$('#newRoute').addEventListener('click', () => { confirmDelete = false; if(newRoute()) $('#edName').select(); });
 
 /* ===== Mapa Slovenska — schematická ===== */
 const SK_OUTLINE = [[22.5387,49.0727],[22.5241,49.0314],[22.4832,48.9833],[22.432,48.9335],[22.3895,48.8735],[22.3326,48.7451],[22.2952,48.6858],[22.1429,48.5685],[22.1318,48.4053],[22.1113,48.3934],[21.767,48.3381],[21.7215,48.3466],[21.6746,48.3784],[21.6486,48.4015],[21.6325,48.4185],[21.6026,48.4637],[21.5632,48.4957],[21.5047,48.5219],[21.4514,48.5522],[21.3824,48.5535],[21.1964,48.5106],[21.0673,48.5059],[20.9812,48.5197],[20.8666,48.5457],[20.6432,48.5497],[20.49,48.5269],[20.475,48.4951],[20.3338,48.2956],[20.1286,48.222],[19.9504,48.1466],[19.8986,48.1313],[19.8101,48.155],[19.7092,48.1998],[19.6254,48.2231],[19.5643,48.2128],[19.4975,48.1621],[19.467,48.1107],[19.2651,48.073],[18.9142,48.0508],[18.7919,48.0003],[18.7501,47.9395],[18.7483,47.8927],[18.778,47.8529],[18.7406,47.8065],[18.7242,47.7872],[18.4763,47.777],[18.1456,47.7634],[17.9479,47.7669],[17.7619,47.7702],[17.6353,47.8099],[17.4807,47.8876],[17.3173,47.9909],[17.3016,47.9934],[17.2772,48.0043],[17.1746,48.0121],[17.1474,48.006],[17.0859,48.0396],[17.0679,48.0833],[16.9727,48.1981],[16.8654,48.3869],[16.8627,48.4414],[16.9045,48.5035],[16.9434,48.5509],[16.9488,48.5886],[16.9531,48.5988],[16.9853,48.6769],[17.0633,48.7808],[17.1356,48.8411],[17.1885,48.8609],[17.2969,48.8428],[17.4826,48.8278],[17.6254,48.8418],[17.7585,48.8881],[17.8309,48.9286],[17.8927,48.9711],[17.9133,48.9987],[17.9407,49.012],[18.0509,49.0365],[18.0859,49.0651],[18.1004,49.1193],[18.11,49.1798],[18.1326,49.2246],[18.1609,49.2574],[18.3648,49.3362],[18.3831,49.3639],[18.4158,49.3909],[18.4761,49.4211],[18.5346,49.4647],[18.5965,49.4915],[18.6762,49.4885],[18.7497,49.494],[18.807,49.5092],[18.8322,49.5108],[18.9382,49.4983],[18.9572,49.4483],[18.9684,49.3962],[19.1494,49.4],[19.2502,49.5114],[19.3023,49.5249],[19.3862,49.5636],[19.4416,49.5977],[19.4797,49.5764],[19.5348,49.5048],[19.5931,49.4471],[19.6267,49.4244],[19.6303,49.4066],[19.6642,49.396],[19.7301,49.3896],[19.7739,49.3722],[19.787,49.3186],[19.788,49.27],[19.7674,49.2352],[19.7566,49.2044],[19.8022,49.1923],[19.8689,49.204],[19.9161,49.2214],[20.0576,49.1813],[20.1076,49.2708],[20.1637,49.3164],[20.2365,49.3376],[20.3025,49.3655],[20.363,49.3853],[20.4047,49.3841],[20.4227,49.3923],[20.4745,49.3902],[20.5346,49.3812],[20.6161,49.3917],[20.729,49.3699],[20.7995,49.3287],[20.8685,49.3147],[20.9473,49.3171],[21.0012,49.3398],[21.0794,49.4183],[21.1361,49.417],[21.225,49.4294],[21.3505,49.4288],[21.6396,49.412],[21.7121,49.3819],[21.8901,49.3435],[21.9677,49.2991],[22.0021,49.2461],[22.0201,49.2095],[22.2025,49.1532],[22.473,49.0813],[22.5387,49.0727]];
@@ -5030,7 +5380,7 @@ function renderMapSide(){
       <button class="btn small ghost" data-goto="moje">Upraviť</button><button class="btn small ghost" id="mapNewRoute">+ Nová</button></div>`
     : `<h3>Žiadna aktívna trasa</h3><p class="muted">Klikni na miesto a pridaj ho — trasa sa vytvorí sama.</p><button class="btn small" id="mapNewRoute">+ Nová trasa</button>`;
   $('#mapStops')?.addEventListener('click', handleStopClick);
-  const btn = $('#mapNewRoute'); if(btn) btn.addEventListener('click', () => { newRoute(); toast('Nová trasa je aktívna'); });
+  const btn = $('#mapNewRoute'); if(btn) btn.addEventListener('click', () => { if(newRoute()) toast('Nová trasa je aktívna'); });
 }
 function initMap(){
   const svg = $('#map');
@@ -5375,7 +5725,7 @@ if (feedRoot) {
         toast('Táto trasa nemá žiadny nocľah na uloženie.');
         return;
       }
-      newRoute(p.title, stops);
+      if(!newRoute(p.title, stops)) return;
       toast(`„${p.title}“ je uložená v Mojich trasách`);
       return;
     }
@@ -5530,6 +5880,7 @@ function init(){
   showPage(start);
 }
 init();
+document.addEventListener('DOMContentLoaded',initRouteAccounts,{once:true});
 
 /* ===== v7: mapovo/outdoorové mikro-interakcie (nad existujúcou logikou) ===== */
 (() => {
@@ -5561,10 +5912,11 @@ init();
       sheet.getAnimations().forEach(a=>a.cancel());
       sheet.animate([{opacity:.42,translate:'0 14px'},{opacity:1,translate:'0 0'}],{duration:420,easing:'cubic-bezier(.18,.7,.25,1)'});
     }
-    try{ history.replaceState(null, '', '#' + p); }catch(e){}
+    try{ if(!keepAuthHash) history.replaceState(null, '', '#' + p); }catch(e){}
     window.scrollTo(0, 0);
     if(p === 'mapa') renderMap();
     if(p === 'moje') renderMyRoutes();
+  if(p === 'trasy') void loadPublicRoutes();
     if(p === 'projekt') requestAnimationFrame(() => $$('.fill').forEach(f => f.style.width = f.dataset.w + '%'));
     if(p === 'domov') startCarousel(); else stopCarousel();
     const heading = $('#page-' + p).querySelector('h1, h2, h3');
