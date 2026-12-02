@@ -2149,8 +2149,11 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
 <div class="page" id="page-moje">
   <section>
     <div class="wrap">
-      <div class="section-head"><span class="eyebrow">Tvoj plán</span><h2>Moje trasy</h2>
-        <p id="routeStorage">Trasy sa ukladajú v tomto prehliadači.</p></div>
+      <div class="section-head split">
+        <div><span class="eyebrow">Tvoj plán</span><h2>Moje trasy</h2>
+          <p id="routeStorage">Trasy sa ukladajú v tomto prehliadači.</p></div>
+        <button class="btn ghost" data-goto="mapa">← Späť na mapu</button>
+      </div>
       <div id="routeAccount" aria-labelledby="accountTitle">
         <h3 id="accountTitle">Účet turistu</h3>
         <form id="accountForm" method="post">
@@ -5376,8 +5379,8 @@ function renderMapSide(){
     <h3>${esc(r.name)}</h3><div id="mapStops">${stopListHTML(r)}</div>
     ${r.stops.length ? mapyStopLinks(r.stops) : ''}
     <p style="margin:0 0 10px"><b>${dist ? dist.label : '0.0 km · 0.0 h'}</b> <span class="muted">odhad pešej trasy</span></p>
-    <div class="row"><a class="btn small" href="${mapyRoute(r.stops)}" target="_blank" rel="noopener">Trasa v Mapy.cz ↗</a>
-      <button class="btn small ghost" data-goto="moje">Upraviť</button><button class="btn small ghost" id="mapNewRoute">+ Nová</button></div>`
+    <div class="row"><button class="btn small" data-goto="moje">Upraviť trasu</button>
+      <a class="btn small ghost" href="${mapyRoute(r.stops)}" target="_blank" rel="noopener">Trasa v Mapy.cz ↗</a><button class="btn small ghost" id="mapNewRoute">+ Nová</button></div>`
     : `<h3>Žiadna aktívna trasa</h3><p class="muted">Klikni na miesto a pridaj ho — trasa sa vytvorí sama.</p><button class="btn small" id="mapNewRoute">+ Nová trasa</button>`;
   $('#mapStops')?.addEventListener('click', handleStopClick);
   const btn = $('#mapNewRoute'); if(btn) btn.addEventListener('click', () => { if(newRoute()) toast('Nová trasa je aktívna'); });
