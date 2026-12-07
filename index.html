@@ -3039,7 +3039,9 @@ const rangeColor = r => (RANGE_COLORS[r] || ['#854726','#fff']);
 const rangeBadge = r => `<span class="badge range-badge" style="--rc:${rangeColor(r)[0]};--rt:${rangeColor(r)[1]}">${esc(r)}</span>`;
 /* zoznam miest rozdelený na kopy podľa pohorí; rows = vodorovne posuvné riadky */
 function placesByRange(list, rows){
-  const order = ['Malá Fatra','Veľká Fatra','Nízke Tatry','Vysoké Tatry', ...POHORIA];
+  const known = ['Malá Fatra','Veľká Fatra','Nízke Tatry','Vysoké Tatry', ...POHORIA];
+  const extra = [...new Set(list.map(p => p.pohorie))].filter(r => !known.includes(r));
+  const order = [...known, ...extra];
   return order.filter((r, i) => order.indexOf(r) === i).map(r => {
     const items = list.filter(p => p.pohorie === r); if(!items.length) return '';
     const [c] = rangeColor(r);
