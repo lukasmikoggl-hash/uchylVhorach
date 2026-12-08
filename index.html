@@ -2,6 +2,35 @@
 <html lang="sk">
 <head>
 <meta charset="UTF-8">
+<script>
+/* Keď sa súbor otvorí priamo z počítača (file://) alebo v náhľade, obrázky sa načítajú z webu uchylvhorach.sk */
+(function(){
+  if(location.protocol !== 'file:') return;
+  var B = 'https://uchylvhorach.sk/';
+  var fix = function(el){
+    ['src','poster','href','xlink:href','data-v'].forEach(function(a){
+      var v = el.getAttribute && el.getAttribute(a);
+      if(v && v.indexOf('img/') === 0) el.setAttribute(a, B + v);
+    });
+    if(el.style && el.getAttribute('style') && el.getAttribute('style').indexOf('img/') > -1)
+      el.setAttribute('style', el.getAttribute('style').replace(/(url\(\s*['"]?)img\//g, '$1' + B + 'img/'));
+  };
+  var fixStyles = function(){
+    document.querySelectorAll('style').forEach(function(st){
+      if(st.dataset.fx) return; st.dataset.fx = 1;
+      if(st.textContent.indexOf('img/') > -1) st.textContent = st.textContent.replace(/(url\(\s*['"]?)img\//g, '$1' + B + 'img/');
+    });
+  };
+  new MutationObserver(function(ms){
+    ms.forEach(function(m){
+      if(m.type === 'attributes') fix(m.target);
+      m.addedNodes && m.addedNodes.forEach(function(n){ if(n.nodeType === 1){ fix(n); n.querySelectorAll && n.querySelectorAll('*').forEach(fix); } });
+    });
+    fixStyles();
+  }).observe(document.documentElement, { childList:true, subtree:true, attributes:true, attributeFilter:['src','poster','href','style'] });
+  document.addEventListener('DOMContentLoaded', function(){ fixStyles(); document.querySelectorAll('*').forEach(fix); });
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>uchýlVhorách — plánovač viacdňových túr</title>
 <meta name="description" content="Plánovač viacdňových turistických trás po slovenských horách — overené chaty, útulne a nocľahy, hotové trasy po dňoch, vlastná mapa a príprava pred túrou na jednom mieste.">
@@ -42,7 +71,7 @@
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400..700;1,400..700&family=Nunito+Sans:wght@200;300&family=Source+Code+Pro:ital,wght@0,200..900;1,200..900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400..700;1,400..700&family=Nunito+Sans:wght@200;300;400;600;700&family=Source+Sans+3:ital,wght@0,300..700;1,400&family=Source+Code+Pro:ital,wght@0,200..900;1,200..900&display=swap" rel="stylesheet">
 <style>
 /* ╔════════════════════════════════════════════════════════════════╗
    ║  1) DIZAJN — tu meň vzhľad celého webu                          ║
@@ -1823,6 +1852,84 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
 .shared-plan h4{font-size:1.2rem;margin:.5rem 0}
 .shared-plan p{margin:0 0 .5rem}
 .shared-plan ol{padding-left:1.8em}
+/* ════════ v22 ════════ */
+.map-guide{padding:0;border:1px solid var(--line);background:#fff;font-family:var(--font-avenir)}
+.map-guide summary{list-style:none;display:flex;align-items:baseline;gap:14px;padding:14px 18px;cursor:pointer;font-family:var(--font-avenir)}
+.map-guide summary::-webkit-details-marker{display:none}
+.mg-title{font:700 1.05rem var(--font-avenir);color:var(--ink)}
+.mg-sub{font:400 .92rem var(--font-avenir);color:var(--ink-soft)}
+.map-guide summary i{margin-left:auto;font-style:normal;font:400 1.4rem/1 var(--font-avenir);transition:transform .2s}
+.map-guide[open] summary i{transform:rotate(45deg)}
+.map-guide ol{margin:0;padding:0 22px 18px 40px;font:400 .95rem/1.55 var(--font-avenir);color:var(--ink-soft);gap:8px}
+.map-guide b{font-weight:700}
+#page-mapa .filterbar.inline{margin:0 0 16px}
+.map-ours{margin-top:clamp(40px,5vw,64px)}
+
+/* v23 · linoryty v dlaždiciach: o kúsok väčšie, pri 3+ dni vidieť hory */
+.mag-day-img{height:clamp(96px,10.5vw,150px)!important}
+.mag-day[data-mag-days="3"] .mag-day-img img{object-position:50% 8%}
+
+/* v24 · plánovač je na stránke Trasy */
+.ours-head{margin-top:clamp(48px,6vw,80px)}
+#page-mapa .panel{margin-top:0!important}
+
+/* ════════ v25 · preklik mapa ⇄ plánovač ════════ */
+.mr-kicker{display:block;font:700 .66rem var(--font-body);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:4px}
+.mr-name{display:inline-flex;align-items:baseline;gap:10px;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
+.mr-name span{font-size:.8em;transition:transform .2s}
+.mr-name:hover span{transform:translateX(4px)}
+.mr-name:hover{color:var(--brand-dark)}
+.mr-actions{display:grid;grid-template-columns:1.4fr 1fr;gap:8px;margin-top:6px}
+.mr-actions .btn{justify-content:center;min-height:46px}
+.mr-plan{background:var(--ink)!important;border-color:var(--ink)!important;color:#fff!important}
+.mr-plan:hover{background:var(--brand-dark)!important}
+.mr-mapy{background:#fff!important;border:2px solid var(--ink)!important;color:var(--ink)!important}
+.mr-new{margin-top:12px;font-size:.82rem}
+.back-map{display:inline-flex;align-items:center;gap:8px;margin:0 0 18px;padding:10px 16px;border:2px solid var(--ink);background:#fff;color:var(--ink);font:700 .85rem var(--font-body);cursor:pointer}
+.back-map:hover{background:var(--ink);color:#fff}
+#routeEditor.flash{animation:edFlash 1.2s ease}
+@keyframes edFlash{0%{box-shadow:0 0 0 0 rgba(114,143,120,.7)}100%{box-shadow:0 0 0 18px rgba(114,143,120,0)}}
+
+.mr-name{display:inline!important}
+.mr-name span{display:inline-block;margin-left:.35em}
+
+/* v26 · slogan bez podsvietenia: biely text ako nadpis, čitateľný vďaka jemnému tieňu */
+html body #hero.hero-final .hero-sub{background:none!important;padding:0!important;margin-top:clamp(26px,3.6vh,40px)!important;
+  color:#fff!important;font:500 clamp(1.05rem,1.7vw,1.45rem)/1.35 var(--font-display)!important;letter-spacing:.02em;
+  text-shadow:0 1px 2px rgba(0,0,0,.45),0 2px 18px rgba(0,0,0,.35)!important}
+
+/* v27 · slogan ako malý štítok pod tlačidlami */
+html body #hero.hero-final .hero-center{display:flex;flex-direction:column;align-items:center}
+html body #hero.hero-final .hero-ctas{margin-top:clamp(28px,4vh,48px)}
+html body #hero.hero-final .hero-sub{align-self:center;margin:10px 0 0!important;padding:.45em .8em!important;
+  background:rgba(40,40,40,.55)!important;color:#fff!important;text-shadow:none!important;
+  font:500 clamp(.72rem,.9vw,.85rem)/1.3 var(--font-display)!important;letter-spacing:.04em;max-width:none}
+
+/* ════════ v28 ════════ */
+html body #hero.hero-final .hero-sub{background:none!important;padding:0!important;color:#fff!important;
+  text-shadow:0 1px 2px rgba(0,0,0,.55),0 2px 14px rgba(0,0,0,.4)!important}
+.quick-nav{display:flex;align-items:center;gap:16px;height:42px;padding:0 clamp(16px,3vw,40px);border-top:1px solid var(--line);background:#fff}
+html.on-home .quick-nav{display:none}
+.qn-back{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:6px 4px;font:500 .85rem var(--font-body);color:var(--ink-soft);cursor:pointer}
+.qn-back:hover{color:var(--ink)}
+.qn-back span{font-size:.78rem}
+.qn-links{display:flex;gap:clamp(14px,3vw,34px);margin:0 auto;transform:translateX(-30px)}
+.qn-links button{position:relative;border:0;background:none;padding:6px 0;font:500 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);cursor:pointer}
+.qn-links button:hover,.qn-links button.on{color:var(--ink)}
+.qn-links button.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ink)}
+@media(max-width:600px){.qn-back span{display:none}.qn-links{transform:none;gap:14px}.qn-links button{font-size:.7rem;letter-spacing:.03em}}
+.card .cover{cursor:pointer}
+
+html body #hero.hero-final .hero-sub{font-size:clamp(.85rem,1.05vw,1rem)!important;margin-top:14px!important}
+
+/* ════════ v29 · bežný text v písme z rodiny Source, ale nie „strojové“ ════════ */
+:root{--font-body:"Source Sans 3","Source Sans Pro",-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+body,p,li,td,th,dd,dt,small,input,select,textarea,label,.muted,.field,figcaption,.tg-info,.map-guide,.map-guide ol,.mg-sub,.mg-title,.sf,.soft-filter,.rate-me,.cc-text,.lb-cap,.mag-day-lbl,.offer-item span{font-family:var(--font-body)!important}
+body{font-size:17px;line-height:1.55}
+p,li{font-weight:400}
+.trasy-top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px}
+.jump-ours{border:0;background:none;padding:6px 0;font:500 1rem var(--font-body);color:var(--ink);text-decoration:underline;text-underline-offset:5px;cursor:pointer}
+#ourTrails{scroll-margin-top:110px}
 </style>
 
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js"></script>
@@ -1856,6 +1963,15 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
       </button>
     </div>
   </div>
+  <!-- v28 · rýchle odkazy (zobrazia sa po odchode z úvodnej stránky) -->
+  <nav class="quick-nav" id="quickNav" aria-label="Rýchle odkazy">
+    <button type="button" class="qn-back" id="qnBack" aria-label="Späť na predchádzajúcu stránku">←<span>Späť</span></button>
+    <div class="qn-links">
+      <button type="button" data-goto="mapa">Útulne / chaty</button>
+      <button type="button" data-goto="trasy">Trasy</button>
+      <button type="button" data-goto="domov" data-after="#homeStory">Pridaj tvoju</button>
+    </div>
+  </nav>
 </header>
 
 <!-- MENU zľava (otvára tlačidlo „Menu“) -->
@@ -1888,7 +2004,7 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
     </div>
     <div class="dr-route-status">
       <small>Aktívna trasa</small>
-      <button type="button" class="dr-main dr-small" data-goto="mapa"><b id="barName">—</b></button>
+      <button type="button" class="dr-main dr-small" data-goto="trasy"><b id="barName">—</b></button>
     </div>
   </nav>
 </aside>
@@ -1923,12 +2039,12 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
         <h1 class="hero-brand" aria-label="uchýlVhorách">
           <span>uchýl<b>V</b>horách</span>
         </h1>
-        <p class="hero-sub">Starý turistický sprievodca online.</p>
         <div class="hero-ctas">
-          <button type="button" class="hero-cta" data-goto="mapa" data-act-typ=""><span>Útulne / chaty</span><i aria-hidden="true">→</i></button>
-          <button type="button" class="hero-cta" data-goto="trasy"><span>Naše trasy</span><i aria-hidden="true">→</i></button>
-          <button type="button" class="hero-cta" data-goto="pridat"><span>Pridaj tvoju</span><i aria-hidden="true">→</i></button>
+          <button type="button" class="hero-cta" data-scroll="#homeHuts"><span>Útulne / chaty</span><i aria-hidden="true">↓</i></button>
+          <button type="button" class="hero-cta" data-scroll="#homeTrails"><span>Trasy</span><i aria-hidden="true">↓</i></button>
+          <button type="button" class="hero-cta" data-scroll="#homeStory"><span>Pridaj tvoju</span><i aria-hidden="true">↓</i></button>
         </div>
+        <p class="hero-sub">Starý turistický sprievodca online.</p>
       </div>
       <div class="wrap hero-bottom">
         <div class="range-name" id="rangeName"></div>
@@ -1951,7 +2067,7 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
       <div class="offer">
         <button type="button" class="offer-item" data-scroll="#homeHuts"><b>Kde sa uchýliť?</b><span>Chaty a útulne — kuchyňa, voda, kachle, otváracie časy.</span><i>↓</i></button>
         <button type="button" class="offer-item" data-scroll="#homeTrails"><b>Naše trasy</b><span>Viacdňové prechody rozdelené po dňoch s nocľahmi.</span><i>↓</i></button>
-        <button type="button" class="offer-item" data-goto="mapa"><b>Mapa a plánovač</b><span>Poskladaj si vlastnú trasu z miest na mape.</span><i>→</i></button>
+        <button type="button" class="offer-item" data-goto="trasy"><b>Mapa a plánovač</b><span>Poskladaj si vlastnú trasu z miest na mape.</span><i>→</i></button>
         <button type="button" class="offer-item" data-goto="pocasie"><b>Počasie a príprava</b><span>Predpoveď, čo si zbaliť a checklist pred odchodom.</span><i>→</i></button>
       </div>
     </div>
@@ -1960,9 +2076,8 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
   <section class="topo" id="homeHuts">
     <div class="wrap">
       <div class="section-head split">
-        <div><span class="eyebrow">Zoznam chát / útulní</span><h2>Kde sa uchýliť?</h2>
+        <div><h2>Kde sa uchýliť?</h2>
           <p>Klikni na Detail a otvorí sa ti celé okno chaty — vybavenie, cenník, voda, poloha.</p></div>
-        <button class="btn ghost" data-goto="mapa">Kde sa uchýliť — mapa →</button>
       </div>
       <div class="typ-switch" id="homeTypSwitch" role="group" aria-label="Chata alebo útulňa"></div>
       <div class="range-groups" id="homeHutsGrid"></div>
@@ -1973,9 +2088,8 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
   <section class="topo" id="homeTrails">
     <div class="wrap">
       <div class="section-head split">
-        <div><span class="eyebrow">Inšpirácia</span><h2>Naše trasy</h2>
+        <div><h2>Naše trasy</h2>
           <p>Overené viacdňové návrhy — vyber si podľa schopností, nie ambícií.</p></div>
-        <button class="btn ghost" data-goto="trasy">Všetky trasy →</button>
       </div>
       <div class="tg-grid" id="homeTrailGrid"></div>
     </div>
@@ -2009,9 +2123,8 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
   <section class="topo home-old">
     <div class="wrap">
       <div class="section-head split">
-        <div><span class="eyebrow">Inšpirácia</span><h2>Overené trasy</h2>
+        <div><h2>Overené trasy</h2>
           <p>Hotové viacdňové návrhy — vyber si podľa schopností, nie ambícií.</p></div>
-        <button class="btn ghost" data-goto="trasy">Všetky trasy →</button>
       </div>
       <div class="strip" id="homeRoutes"></div>
     </div>
@@ -2024,7 +2137,7 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
       <div class="hut-strip" id="hutStrip">
         <canvas id="hutCanvas"></canvas>
         <div class="hero-pins" id="hutPins" aria-label="Chaty na kliknutie"></div>
-      </div><div class="sheet-action"><button class="link" data-goto="mapa">Kde sa uchýliť — mapa →</button></div>
+      </div><div class="sheet-action"><button class="link" data-goto="mapa">Kde sa uchýliť →</button></div>
     </div>
   </section>
 
@@ -2046,8 +2159,63 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
 <div class="page" id="page-trasy">
   <section class="topo">
     <div class="wrap">
-      <div class="section-head photo-mast"><svg class="mast-image" viewBox="0 0 1250 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#photo-trail"/></svg><span class="eyebrow">Trasy</span><h2>Viacdňové trasy</h2>
-        <p>Overené návrhy s etapami po dňoch, výškovým profilom a nocľahmi. Ulož si ich medzi Moje trasy a uprav podľa seba.</p></div>
+      <div class="section-head trasy-top"><h2>Naplánuj si vlastnú trasu</h2>
+        <button type="button" class="jump-ours" data-scroll="#ourTrails">alebo si vyber z našich trás ↓</button></div>
+      <details class="map-guide" id="mapGuide">
+        <summary><span class="mg-title">Návod</span><span class="mg-sub">Ako si naplánovať vlastnú trasu</span><i aria-hidden="true">+</i></summary>
+        <ol>
+          <li><b>Vyber pohorie</b> tlačidlom nad mapou alebo mapu priblíž kolieskom / dvoma prstami.</li>
+          <li><b>Klikni na chatu alebo útulňu</b> — otvorí sa jej detail. Tlačidlom <b>+ Pridať do trasy</b> ju pridáš ako ďalšiu zastávku.</li>
+          <li><b>Pridávaj miesta v poradí,</b> v akom nimi pôjdeš. Trasa sa ti kreslí na mape a vpravo vidíš zoznam zastávok.</li>
+          <li><b>Skontroluj chodník v Mapy.cz</b> — čiara na našej mape je len vzdušná; skutočnú dĺžku a prevýšenie ti ukáže Mapy.cz.</li>
+          <li>Trasa sa ti <b>uloží sama</b> do <b>Moje trasy</b> (ikona profilu hore vpravo).</li>
+        </ol>
+      </details>
+      <div class="filterbar inline">
+        <div class="wrap" style="padding:0">
+          <div class="chips" id="typeChips" role="group" aria-label="Typ miesta"></div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn small ghost" id="filterToggle" aria-expanded="false">⚙ Ďalšie filtre</button>
+            <button class="btn small ghost" id="filterReset">Zrušiť filtre</button>
+            <span class="muted" id="resultCount"></span>
+          </div>
+          <div class="filter-panel" id="filterPanel">
+            <label>Pohorie<select id="fRange"></select></label>
+            <label>Náročnosť<select id="fDiff"><option value="">Všetky</option><option value="1">Ľahká</option><option value="2">Stredná</option><option value="3">Náročná</option></select></label>
+            <label>Riziko<select id="fRisk"><option value="">Všetky</option><option value="nízke">Nízke</option><option value="stredné">Stredné</option><option value="vysoké">Vysoké</option></select></label>
+            <label>Očakávané počasie<select id="fWeather"><option value="">Stabilné (všetko)</option><option value="zle">Zhoršené (len bezpečnejšie)</option></select></label>
+            <label>Časť roka<select id="fSeason"><option value="">Celý rok</option><option value="jar">Jar</option><option value="leto">Leto</option><option value="jeseň">Jeseň</option><option value="zima">Zima</option></select></label>
+            <div class="equip" role="group" aria-label="Vybavenie a dostupnosť">
+              <label><input type="checkbox" id="fMhd"> MHD do 10 km</label>
+              <label><input type="checkbox" value="jedlo" class="fEquip"> Kuchyňa / jedlo</label>
+              <label><input type="checkbox" value="voda" class="fEquip"> Pitná voda</label>
+              <label><input type="checkbox" value="kachle" class="fEquip"> Kachle</label>
+              <label><input type="checkbox" value="rezervacia" class="fEquip"> Rezervácia</label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="chips" id="mapPresets" style="margin-bottom:12px"></div>
+      <div class="map-layout">
+        <div>
+          <div class="sheet-rail"><span id="sheet-region">Celé Slovensko</span><span id="sheet-centre"></span></div>
+          <div class="map-box">
+            <svg id="map" role="group" aria-label="Reliéf Slovenska s pohoriami a nocľahmi"></svg>
+            <div id="map-scale" aria-label="Mierka mapy"></div>
+            <div class="map-zoom">
+              <button class="icon-btn" id="zoomIn" aria-label="Priblížiť">+</button>
+              <button class="icon-btn" id="zoomOut" aria-label="Oddialiť">−</button>
+            </div>
+          </div>
+        </div>
+        <div style="display:grid;gap:16px;align-content:start">
+          <div class="panel" id="mapSelected"></div>
+          <div class="panel" id="mapRoute"></div>
+        </div>
+      </div>
+      <div class="section-head ours-head" id="ourTrails">
+        <h2>Naše trasy</h2>
+        <p>Nevieš si vymyslieť vlastnú? Tu sú overené viacdňové trasy, ktoré sme prešli sami — vyber si pohorie.</p></div>
       <!-- nenápadný filter (riadok textu, bez rámčeka) -->
       <div class="soft-filter" role="group" aria-label="Filter trás">
         <span class="sf-label">Filter</span>
@@ -2096,66 +2264,9 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
 <div class="page" id="page-mapa">
   <section>
     <div class="wrap">
-      <div class="section-head"><span class="eyebrow">Plánovanie</span><h2>Mapa</h2>
-        <p>Klikni na miesto a pridaj ho do aktívnej trasy. Spoje sa kreslia vzdušnou čiarou; skutočný chodník, dĺžku a prevýšenie ti ukáže Mapy.cz.</p></div>
-      <details class="map-guide" id="mapGuide" open>
-        <summary>Ako si naplánovať vlastnú trasu</summary>
-        <ol>
-          <li><b>Vyber pohorie</b> tlačidlom nad mapou alebo mapu priblíž kolieskom / dvoma prstami.</li>
-          <li><b>Klikni na chatu alebo útulňu</b> — otvorí sa jej detail. Tlačidlom <b>+ Pridať do trasy</b> ju pridáš ako ďalšiu zastávku.</li>
-          <li><b>Pridávaj miesta v poradí,</b> v akom nimi pôjdeš. Trasa sa ti kreslí na mape a vpravo vidíš zoznam zastávok.</li>
-          <li><b>Skontroluj chodník v Mapy.cz</b> — čiara na našej mape je len vzdušná; skutočnú dĺžku a prevýšenie ti ukáže Mapy.cz.</li>
-          <li>Trasa sa ti <b>uloží sama</b> do <b>Moje trasy</b> (ikona profilu hore vpravo).</li>
-        </ol>
-        <button type="button" class="sf-reset" id="mapGuideHide">Rozumiem, skryť návod</button>
-      </details>
-      <div class="chips" id="mapPresets" style="margin-bottom:12px"></div>
-      <div class="map-layout">
-        <div>
-          <div class="sheet-rail"><span id="sheet-region">Celé Slovensko</span><span id="sheet-centre"></span></div>
-          <div class="map-box">
-            <svg id="map" role="group" aria-label="Reliéf Slovenska s pohoriami a nocľahmi"></svg>
-            <div id="map-scale" aria-label="Mierka mapy"></div>
-            <div class="map-zoom">
-              <button class="icon-btn" id="zoomIn" aria-label="Priblížiť">+</button>
-              <button class="icon-btn" id="zoomOut" aria-label="Oddialiť">−</button>
-            </div>
-          </div>
-          <div class="row" style="margin-top:10px;font-size:.85rem" id="mapLegend"></div>
-          <p class="muted" style="font-size:.82rem">Tlačidlami +/− priblížiš terén, ťahaním ho posunieš. Poloha miest a spojnice trás sú orientačné. <a href="#field-credits">Zdroje reliéfu a fotografií</a>.</p>
-        </div>
-        <div style="display:grid;gap:16px;align-content:start">
-          <div class="panel" id="mapSelected"></div>
-          <div class="panel" id="mapRoute"></div>
-        </div>
-      </div>
-      <div class="filterbar inline">
-        <div class="wrap" style="padding:0">
-          <div class="chips" id="typeChips" role="group" aria-label="Typ miesta"></div>
-          <div class="row" style="margin-top:8px">
-            <button class="btn small ghost" id="filterToggle" aria-expanded="false">⚙ Ďalšie filtre</button>
-            <button class="btn small ghost" id="filterReset">Zrušiť filtre</button>
-            <span class="muted" id="resultCount"></span>
-          </div>
-          <div class="filter-panel" id="filterPanel">
-            <label>Pohorie<select id="fRange"></select></label>
-            <label>Náročnosť<select id="fDiff"><option value="">Všetky</option><option value="1">Ľahká</option><option value="2">Stredná</option><option value="3">Náročná</option></select></label>
-            <label>Riziko<select id="fRisk"><option value="">Všetky</option><option value="nízke">Nízke</option><option value="stredné">Stredné</option><option value="vysoké">Vysoké</option></select></label>
-            <label>Očakávané počasie<select id="fWeather"><option value="">Stabilné (všetko)</option><option value="zle">Zhoršené (len bezpečnejšie)</option></select></label>
-            <label>Časť roka<select id="fSeason"><option value="">Celý rok</option><option value="jar">Jar</option><option value="leto">Leto</option><option value="jeseň">Jeseň</option><option value="zima">Zima</option></select></label>
-            <div class="equip" role="group" aria-label="Vybavenie a dostupnosť">
-              <label><input type="checkbox" id="fMhd"> MHD do 10 km</label>
-              <label><input type="checkbox" value="jedlo" class="fEquip"> Kuchyňa / jedlo</label>
-              <label><input type="checkbox" value="voda" class="fEquip"> Pitná voda</label>
-              <label><input type="checkbox" value="kachle" class="fEquip"> Kachle</label>
-              <label><input type="checkbox" value="rezervacia" class="fEquip"> Rezervácia</label>
-            </div>
-          </div>
-        </div>
-      </div>
       <div class="panel" style="margin-top:18px">
         <div class="section-head nocl-head" id="noclahy" style="margin-bottom:12px"><h2>Kde sa uchýliť?</h2>
-          <p class="nocl-sub">zoznam chát / útulní</p></div>
+</div>
         <div class="typ-switch" id="mapTypSwitch" role="group" aria-label="Chata alebo útulňa"></div>
         <div class="range-groups" id="mapPlacesList"></div>
       </div>
@@ -2167,10 +2278,10 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
 <div class="page" id="page-moje">
   <section>
     <div class="wrap">
+      <button type="button" class="back-map" data-goto="trasy" data-tomap>← Späť na mapu</button>
       <div class="section-head split">
         <div><span class="eyebrow">Tvoj plán</span><h2>Moje trasy</h2>
           <p id="routeStorage">Trasy sa ukladajú v tomto prehliadači.</p></div>
-        <button class="btn ghost" data-goto="mapa">← Späť na mapu</button>
       </div>
       <div id="routeAccount" aria-labelledby="accountTitle">
         <h3 id="accountTitle">Účet turistu</h3>
@@ -2419,9 +2530,6 @@ html body > footer,html body:has(#page-domov.active) > footer{background-color:v
   <div id="footRidge"></div>
   <div class="wrap">
     <button class="logo" data-goto="domov"><span style="color:inherit">uchýl<span>V</span>horách</span></button>
-    <nav id="footNav" aria-label="Pätička"></nav>
-    <p style="margin:0">Prototyp MVP. Údaje sú ukážkové; pred túrou si všetko over u prevádzkovateľov a na <a href="https://mapy.cz" target="_blank" rel="noopener">Mapy.cz</a>. V núdzi volaj <a href="tel:18300">18 300</a>.</p>
-<details class="field-credits" id="field-credits"><summary>Fotografie a mapové podklady</summary><p>Tieňovaný reliéf a vrstevnice boli odvodené z výškových dát <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>. Európske výškové dáta využívajú vrstvy EU-DEM a údaje programu Copernicus financovaného Európskou úniou. Doplňujúce globálne dáta poskytol USGS. Hranica Slovenska pochádza z <a href="https://www.naturalearthdata.com/">Natural Earth</a> (1 : 50 miliónov). <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Úplné zdroje terénu</a>.</p><p>Fotografie pohorí sú tónované a orezané. Každá úprava fotografie je dostupná pod uvedenou licenciou.</p><ul><li>Wikimol · <a href="https://commons.wikimedia.org/wiki/File:Mountaineers_in_High_Tatry_mountains_winter.jpg">Mountaineers in High Tatry mountains winter</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></li><li>Marcin Szala (Pudelek) · <a href="https://commons.wikimedia.org/wiki/File:Low_Tatras_-_blue_trail.jpg">Low Tatras - blue trail</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li><li>Juloml · <a href="https://commons.wikimedia.org/wiki/File:Krivanska_mala_fatra_hreben.jpg">Krivanska mala fatra hreben</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></li><li>Marcin Szala (Pudelek) · <a href="https://commons.wikimedia.org/wiki/File:Veľká_Fatra_-_panorama.jpg">Veľká Fatra - panorama</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li><li>Stevage (podľa záznamu Commons) · <a href="https://commons.wikimedia.org/wiki/File:Skalnata_chata.jpg">Skalnata chata</a> · <a href="https://creativecommons.org/licenses/by-sa/2.5/">CC BY-SA 2.5</a></li><li>Kristo · <a href="https://commons.wikimedia.org/wiki/File:Gerlachovsky_stit_from_Velicka_dolina.jpg">Gerlachovsky stit from Velicka dolina</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></li></ul></details></div>
 </footer>
 
 <!-- detail miesta / trasy -->
@@ -2813,6 +2921,11 @@ const UKAZKOVE_PRISPEVKY = [
     stav:'Suchá, bez problémov', vyzva:4, lajky:9, komentare:[] }
 ];
 </script>
+<script>
+/* v22 · poradie pohorí v trasách (zmeníš tu) */
+const RANGE_ORDER = ['Nízke Tatry','Malá Fatra','Veľká Fatra','Vysoké Tatry'];
+TRASY.sort((a, b) => (RANGE_ORDER.indexOf(a.pohorie) + 1 || 99) - (RANGE_ORDER.indexOf(b.pohorie) + 1 || 99));
+</script>
 
 
 <script>
@@ -3033,14 +3146,12 @@ const placeCover = (p, big) => p.fotky && p.fotky.length
   ? `<img src="${esc(p.fotky[0])}" alt="${esc(p.nazov)}" loading="lazy">` + rangeBadge(p.pohorie)
   : placeArt(p, big) + rangeBadge(p.pohorie);
 /* v15 · farby pohorí (rovnaké ako na kartách v Trasách) */
-const RANGE_COLORS = { 'Malá Fatra':['#c0805e','#fff'], 'Veľká Fatra':['#cfa09c','#1d2a24'], 'Nízke Tatry':['#728f78','#fff'], 'Vysoké Tatry':['#398a93','#fff'] };
+const RANGE_COLORS = { 'Malá Fatra':['#c0805e','#fff'], 'Veľká Fatra':['#cfa09c','#1d2a24'], 'Nízke Tatry':['#728f78','#fff'], 'Vysoké Tatry':['#398a93','#fff'], 'Kremnické vrchy':['#854726','#fff'] };
 const rangeColor = r => (RANGE_COLORS[r] || ['#854726','#fff']);
 const rangeBadge = r => `<span class="badge range-badge" style="--rc:${rangeColor(r)[0]};--rt:${rangeColor(r)[1]}">${esc(r)}</span>`;
 /* zoznam miest rozdelený na kopy podľa pohorí; rows = vodorovne posuvné riadky */
 function placesByRange(list, rows){
-  const known = ['Malá Fatra','Veľká Fatra','Nízke Tatry','Vysoké Tatry', ...POHORIA];
-  const extra = [...new Set(list.map(p => p.pohorie))].filter(r => !known.includes(r));
-  const order = [...known, ...extra];
+  const order = [...(typeof RANGE_ORDER !== 'undefined' ? RANGE_ORDER : []), 'Malá Fatra','Veľká Fatra','Nízke Tatry','Vysoké Tatry', ...POHORIA, ...list.map(p => p.pohorie)];
   return order.filter((r, i) => order.indexOf(r) === i).map(r => {
     const items = list.filter(p => p.pohorie === r); if(!items.length) return '';
     const [c] = rangeColor(r);
@@ -3054,13 +3165,17 @@ function placesByRange(list, rows){
 const PAGES = ['domov','spanie','trasy','mapa','moje','pocasie','pridat','projekt'];
 function showPage(p){
   if(!PAGES.includes(p)) p = 'domov';
+  if(window.__curPage && window.__curPage !== p && !window.__goingBack){ (window.__pageHist ||= []).push(window.__curPage); if(__pageHist.length > 30) __pageHist.shift(); }
+  window.__goingBack = false; window.__curPage = p;
+  document.documentElement.classList.toggle('on-home', p === 'domov');
+  $$('#quickNav [data-goto]').forEach(b => b.classList.toggle('on', b.dataset.goto === p && !b.dataset.after));
   PAGES.forEach(x => $('#page-' + x).classList.toggle('active', x === p));
   $$('#mainNav button').forEach(b => b.classList.toggle('active', b.dataset.goto === p));
   const act = $('#mainNav button.active');
   if(act) $('#mainNav').scrollTo({ left: act.offsetLeft - 24, behavior:'smooth' });   // aktívna položka viditeľná
   try{ if(!keepAuthHash) history.replaceState(null, '', '#' + p); }catch(e){}
   window.scrollTo(0, 0);
-  if(p === 'mapa') renderMap();
+  if(p === 'trasy') renderMap();
   if(p === 'moje') renderMyRoutes();
   if(p === 'trasy') void loadPublicRoutes();
   if(p === 'projekt') requestAnimationFrame(() => $$('.fill').forEach(f => f.style.width = f.dataset.w + '%'));
@@ -3090,7 +3205,7 @@ document.addEventListener('click', e => {
   const a = t.closest('[data-add]'); if(a){ addStop(a.dataset.add); return; }
   const s = t.closest('[data-save]'); if(s){ saveSuggestion(s.dataset.save); return; }
   const m = t.closest('[data-onmap]');
-  if(m){ closeModal(); mapSelected = m.dataset.onmap; showPage('mapa'); focusPlace(m.dataset.onmap); }
+  if(m){ closeModal(); mapSelected = m.dataset.onmap; showPage('trasy'); focusPlace(m.dataset.onmap); $('#map')?.scrollIntoView({block:'center'}); }
 });
 
 /* ===== Domov: jednotné hero 3D ===== */
@@ -4292,7 +4407,7 @@ const filtered = () => MIESTA.filter(p =>
 function placeCard(p){
   return `<article class="card">
     <div class="cover">${placeCover(p)}${p.neoverene ? '<span class="badge new">čaká na overenie</span>' : ''}
-      <div class="cover-title"><small>${TYPY[p.typ].nazov} · ${p.pohorie}</small><h3>${esc(p.nazov)}</h3><span class="coord">${coord(p)}</span></div></div>
+      <div class="cover-title"><small>${TYPY[p.typ].nazov}</small><h3>${esc(p.nazov)}</h3></div></div>
     <div class="body">
       <dl class="facts">
         <dt>Výška</dt><dd>${vyskaTxt(p)}</dd>
@@ -4569,7 +4684,7 @@ const DNI_DLAZDICE = [
 ];
 const daysMatch = (t, d) => d === '3' ? t.dni.length >= 3 : t.dni.length === +d;
 /* poradie: najprv pohoria, ktoré majú trasy (v poradí ako na úvodnej stránke) */
-const magRanges = () => ['Malá Fatra','Veľká Fatra','Nízke Tatry', ...POHORIA].filter((r, i, a) => a.indexOf(r) === i && TRASY.some(t => t.pohorie === r));
+const magRanges = () => [...RANGE_ORDER, ...POHORIA].filter((r, i, a) => a.indexOf(r) === i && TRASY.some(t => t.pohorie === r));
 
 /* názov pohoria s bielym „vyrezaným“ rámom okolo písma */
 function magTitle(name, color){
@@ -5208,7 +5323,7 @@ function renderMyRoutes(){
     ${routeTips(r)}
     ${mapyStopLinks(r.stops)}
     <div class="row">
-      <button class="btn" data-goto="mapa">Ukázať na mape</button>
+      <button class="btn" data-goto="trasy" data-tomap>← Ukázať na mape</button>
       <a class="btn ghost" href="${mapyRoute(r.stops)}" target="_blank" rel="noopener">Otvoriť v Mapy.cz ↗</a>
       <button class="btn ghost" id="edDup">Duplikovať</button>
       <button class="btn ${confirmDelete ? 'danger' : 'ghost'}" id="edDel">${confirmDelete ? 'Naozaj zmazať?' : 'Zmazať'}</button>
@@ -5236,7 +5351,7 @@ $('#plan-sheet').addEventListener('click', e=>{
   if(!e.target.closest('.plan-preview')) return;
   const points=activeRoute()?.stops.map(placeById).filter(Boolean).map(p=>proj(lon(p),lat(p)));
   if(!points?.length) return;
-  showPage('mapa');
+  showPage('trasy');
   const xs=points.map(p=>p[0]), ys=points.map(p=>p[1]);
   const left=Math.min(...xs),top=Math.min(...ys),dx=Math.max(...xs)-left,dy=Math.max(...ys)-top;
   const svg=$('#map');
@@ -5398,18 +5513,22 @@ function renderMapSide(){
   const p = placeById(mapSelected);
   $('#mapSelected').innerHTML = p ? `
     <div class="row"><span class="tag t-${p.typ}">${TYPY[p.typ].nazov}</span><span class="tag">${p.pohorie}</span></div>
-    <h3 style="margin:.5em 0 .3em">${esc(p.nazov)}</h3>
-    <p style="margin:0 0 10px" class="muted">${vyskaTxt(p)} · ${val(p.otvorene)} · ${coord(p)}</p>
-    <div class="row"><button class="btn small" data-add="${p.id}">+ Pridať do trasy</button><button class="btn small ghost" data-open="${p.id}">Detail</button><a class="btn small ghost" href="${mapyPin(p)}" target="_blank" rel="noopener">Mapy.cz ↗</a></div>`
+    <h3 style="margin:.5em 0 .3em"><button type="button" class="mr-name" data-open="${p.id}" title="Otvoriť detail">${esc(p.nazov)}<span aria-hidden="true">→</span></button></h3>
+    <p style="margin:0 0 10px" class="muted">${vyskaTxt(p)} · ${val(p.otvorene)}</p>
+    <div class="row"><button class="btn small" data-add="${p.id}">+ Pridať do trasy</button><a class="btn small ghost" href="${mapyPin(p)}" target="_blank" rel="noopener">Mapy.cz ↗</a></div>`
     : '<h3>Vyber miesto</h3><p class="muted" style="margin:0">Klikni na pohorie na mape alebo na tlačidlo nad mapou, potom na konkrétne miesto.</p>';
   const r = activeRoute();
   const dist = r && r.stops.length > 1 ? routeDistanceSummary(r.stops) : null;
   $('#mapRoute').innerHTML = r ? `
-    <h3>${esc(r.name)}</h3><div id="mapStops">${stopListHTML(r)}</div>
+    <small class="mr-kicker">Tvoja trasa</small>
+    <h3><button type="button" class="mr-name" data-goto="moje" data-toplan title="Otvoriť v plánovači">${esc(r.name)}<span aria-hidden="true">→</span></button></h3><div id="mapStops">${stopListHTML(r)}</div>
     ${r.stops.length ? mapyStopLinks(r.stops) : ''}
     <p style="margin:0 0 10px"><b>${dist ? dist.label : '0.0 km · 0.0 h'}</b> <span class="muted">odhad pešej trasy</span></p>
-    <div class="row"><button class="btn small" data-goto="moje">Upraviť trasu</button>
-      <a class="btn small ghost" href="${mapyRoute(r.stops)}" target="_blank" rel="noopener">Trasa v Mapy.cz ↗</a><button class="btn small ghost" id="mapNewRoute">+ Nová</button></div>`
+    <div class="mr-actions">
+      <button class="btn mr-plan" data-goto="moje" data-toplan>Do plánovača →</button>
+      <a class="btn mr-mapy" href="${mapyRoute(r.stops)}" target="_blank" rel="noopener">Mapy.cz ↗</a>
+    </div>
+    <button class="link mr-new" id="mapNewRoute">+ Začať novú trasu</button>`
     : `<h3>Žiadna aktívna trasa</h3><p class="muted">Klikni na miesto a pridaj ho — trasa sa vytvorí sama.</p><button class="btn small" id="mapNewRoute">+ Nová trasa</button>`;
   $('#mapStops')?.addEventListener('click', handleStopClick);
   const btn = $('#mapNewRoute'); if(btn) btn.addEventListener('click', () => { if(newRoute()) toast('Nová trasa je aktívna'); });
@@ -5418,7 +5537,7 @@ function initMap(){
   const svg = $('#map');
   $('#mapPresets').innerHTML = presets().map((p, i) => `<button class="chip" data-preset="${i}">${p.label}</button>`).join('');
   $$('#mapPresets .chip').forEach(b => b.addEventListener('click', () => zoomPreset(+b.dataset.preset)));
-  $('#mapLegend').innerHTML = Object.entries(TYPY).map(([k,t]) => `<span class="row" style="gap:5px"><span class="dot" style="background:var(--${k}-m)"></span>${t.nazov}</span>`).join('')
+  if($('#mapLegend')) $('#mapLegend').innerHTML = Object.entries(TYPY).map(([k,t]) => `<span class="row" style="gap:5px"><span class="dot" style="background:var(--${k}-m)"></span>${t.nazov}</span>`).join('')
     + `<span class="row" style="gap:5px"><span class="dot" style="background:var(--kopec-m);border-radius:0;clip-path:polygon(50% 0%,100% 100%,0% 100%)"></span>Vrchol</span>`;
   $('#zoomIn').addEventListener('click', () => setView(vb.x + vb.w/2, vb.y + vb.h/2, vb.w / 1.6));
   $('#zoomOut').addEventListener('click', () => setView(vb.x + vb.w/2, vb.y + vb.h/2, vb.w * 1.6));
@@ -5892,7 +6011,7 @@ function init(){
   try{ history.scrollRestoration = 'manual'; }catch(e){}
   const aTyp = $('#aTyp'); if(aTyp) aTyp.innerHTML = Object.entries(TYPY).map(([k,t]) => `<option value="${k}">${t.nazov}</option>`).join('');
   const aPohorie = $('#aPohorie'); if(aPohorie) aPohorie.innerHTML = POHORIA.map(r => `<option>${r}</option>`).join('');
-  const footNav = $('#footNav'); if(footNav) footNav.innerHTML = [['domov','Domov'],['mapa','Kde sa uchýliť?'],['trasy','Trasy'],['pocasie','Počasie a príprava'],['moje','Moje trasy'],['pridat','Pošli tip na chatu'],['projekt','O projekte']]
+  const footNav = $('#footNav'); if(footNav && false) footNav.innerHTML = [['domov','Domov'],['mapa','Kde sa uchýliť?'],['trasy','Trasy'],['pocasie','Počasie a príprava'],['moje','Moje trasy'],['pridat','Pošli tip na chatu'],['projekt','O projekte']]
     .map(([g, label]) => `<button data-goto="${g}">${esc(label)}</button>`).join('');
   const banner = $('#banner'); if(banner) banner.insertAdjacentHTML('afterend', '');
   bars('#barsSources', [['Mapy.cz',88],['Počasie',60],['Kamaráti',52],['Vlaky',48]], 100, v => v + ' %');
@@ -5937,6 +6056,10 @@ document.addEventListener('DOMContentLoaded',initRouteAccounts,{once:true});
 
   showPage = function(p){
     if(!PAGES.includes(p)) p = 'domov';
+    if(window.__curPage && window.__curPage !== p && !window.__goingBack){ (window.__pageHist ||= []).push(window.__curPage); if(__pageHist.length > 30) __pageHist.shift(); }
+    window.__goingBack = false; window.__curPage = p;
+    document.documentElement.classList.toggle('on-home', p === 'domov');
+    $$('#quickNav [data-goto]').forEach(b => b.classList.toggle('on', b.dataset.goto === p && !b.dataset.after));
     PAGES.forEach(id => $('#page-' + id).classList.toggle('active', id === p));
     markPage(p);
     const incoming=$('#page-'+p);
@@ -5947,7 +6070,7 @@ document.addEventListener('DOMContentLoaded',initRouteAccounts,{once:true});
     }
     try{ if(!keepAuthHash) history.replaceState(null, '', '#' + p); }catch(e){}
     window.scrollTo(0, 0);
-    if(p === 'mapa') renderMap();
+    if(p === 'trasy') renderMap();
     if(p === 'moje') renderMyRoutes();
   if(p === 'trasy') void loadPublicRoutes();
     if(p === 'projekt') requestAnimationFrame(() => $$('.fill').forEach(f => f.style.width = f.dataset.w + '%'));
@@ -6752,7 +6875,7 @@ const TYP_SWITCH = [['', 'Všetko'], ['chata', 'Chaty'], ['utulna', 'Útulne']];
 (() => {
   const g = $('#mapGuide'); if(!g) return;
   if(store.get('uvh_guide_seen', false)) g.open = false;
-  $('#mapGuideHide').addEventListener('click', () => { g.open = false; store.set('uvh_guide_seen', true); });
+  $('#mapGuideHide')?.addEventListener('click', () => { g.open = false; store.set('uvh_guide_seen', true); });
 })();
 
 /* ── SOS: pred volaním sa najprv opýta ── */
@@ -6930,6 +7053,45 @@ openRoute = function(id){
       <button type="button" class="link" data-goto="pocasie">Poctivý test kondície →</button></div>`);
   }
 };
+</script>
+
+<script>
+/* v25 · preklik mapa ⇄ plánovač: po prechode posunúť na správne miesto */
+document.addEventListener('click', e => {
+  const tm = e.target.closest('[data-tomap]'), tp = e.target.closest('[data-toplan]');
+  if(!tm && !tp) return;
+  setTimeout(() => {
+    if(tm){ $('#map')?.scrollIntoView({ block:'center', behavior:'smooth' }); }
+    if(tp){ const ed = $('#routeEditor'); if(ed){ ed.classList.add('flash'); setTimeout(() => ed.classList.remove('flash'), 1200); } }
+  }, 420);
+}, true);
+</script>
+
+<script>
+/* v28 · šípka späť, odkazy v hornej lište, klik na obrázok chaty, úpravy zastávok */
+(() => {
+  $('#qnBack').addEventListener('click', () => {
+    const h = window.__pageHist || [];
+    const prev = h.pop() || 'domov';
+    window.__goingBack = true; closeModal?.(); showPage(prev);
+  });
+  document.addEventListener('click', e => {
+    const a = e.target.closest('[data-after]'); if(!a) return;
+    setTimeout(() => $(a.dataset.after)?.scrollIntoView({ behavior:'smooth', block:'start' }), 450);
+  });
+  /* klik na fotku / mapku karty otvorí detail, rovnako ako „Detail“ */
+  document.addEventListener('click', e => {
+    if(e.target.closest('button, a, input, select, label')) return;
+    const cover = e.target.closest('.card .cover'); if(!cover) return;
+    const d = cover.closest('.card').querySelector('[data-open]'); if(d) d.click();
+  });
+  /* zastávky: keď sa ešte načítava účet, povedz to namiesto ticha */
+  document.addEventListener('click', e => {
+    if(!e.target.closest('[data-mv], [data-rm]')) return;
+    if(typeof canEditRoutes === 'function' && !canEditRoutes()) toast('Trasy sa ešte načítavajú — skús o chvíľu.');
+  }, true);
+  setTimeout(() => { if(!sessionKnown && !account){ sessionKnown = true; try{ updateAccountUI(); refreshRoutes(); }catch(e){} } }, 5000);
+})();
 </script>
 </body>
 </html>
