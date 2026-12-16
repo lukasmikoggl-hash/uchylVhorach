@@ -111,6 +111,9 @@
   --sirak:#ebdff4;  --sirak-m:#8b6ec0;
   --stan:#fbeed3;   --stan-m:#d9a53b;
   --kopec:#e4e1da;  --kopec-m:#5c6670;
+  --sedlo:#eee3d3;  --sedlo-m:#9b7653;
+  --pleso:#d7e8ef;  --pleso-m:#2f8fa6;
+  --jaskyna:#e2dde6; --jaskyna-m:#5c4a6e;
 
   /* — Písmo: Source Code Variable (monospace), s jemným rozostupom písmen — */
   --font-display: "Source Code Variable", "Source Code Pro", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -393,6 +396,8 @@ button.stop-pill:hover,a.stop-pill:hover{border-color:var(--ink);background:rgba
 .map-box svg.drag{cursor:grabbing}
 .map-zoom{position:absolute;right:10px;top:10px;display:grid;gap:6px}
 .map-zoom .icon-btn{font-weight:700;background:rgba(0,0,0,.4)}
+.map-terrain-toggle{position:absolute;left:10px;top:10px;background:var(--surface);border-radius:2px}
+.map-terrain-toggle[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
 .m-place{cursor:pointer}
 .m-label{font-family:var(--font-body);font-weight:700;fill:var(--ink);paint-order:stroke;stroke:#0e1612;stroke-linejoin:round}
 .m-city{font-family:var(--font-body);fill:rgba(31,42,36,.5)}
@@ -2209,6 +2214,7 @@ p,li{font-weight:400}
               <button class="icon-btn" id="zoomIn" aria-label="Priblížiť">+</button>
               <button class="icon-btn" id="zoomOut" aria-label="Oddialiť">−</button>
             </div>
+            <button class="icon-btn map-terrain-toggle" id="terrainToggle" type="button" aria-pressed="false" title="Zobraziť vrcholy, sedlá, plesá a jaskyne">▲</button>
           </div>
         </div>
         <div style="display:grid;gap:16px;align-content:start">
@@ -2861,6 +2867,10 @@ const BODY = {
   'Štrbské Pleso':     { gps:[49.120, 20.062], vyska:1350, typ:'mesto' },
   'Popradské pleso':   { gps:[49.154, 20.080], vyska:1494, typ:'pleso' },
   'Rysy':              { gps:[49.179, 20.088], vyska:2501, typ:'kopec' },
+  'Gerlachovský štít': { gps:[49.1639, 20.1339], vyska:2655, typ:'kopec' },
+  'Lomnický štít':     { gps:[49.1950, 20.2131], vyska:2634, typ:'kopec' },
+  'Kriváň':            { gps:[49.1631, 20.0000], vyska:2494, typ:'kopec' },
+  'Slavkovský štít':   { gps:[49.1661, 20.1847], vyska:2452, typ:'kopec' },
   'Skalnaté pleso':    { gps:[49.190, 20.234], vyska:1751, typ:'pleso' },
   'Tatranská Lomnica': { gps:[49.165, 20.280], vyska:850,  typ:'mesto' },
   'Donovaly':          { gps:[48.881, 19.223], vyska:950,  typ:'mesto' },
@@ -2886,13 +2896,19 @@ const BODY = {
   'Bencúrova veža':    { gps:[48.9753428, 19.5851794], vyska:1171, typ:'kopec' },
   'Demänovská jaskyňa slobody': { gps:[48.9981650, 19.5853983], vyska:'cca 870 (over si)', typ:'jaskyna' },
   'Pusté':             { gps:[48.9970347, 19.6059308], vyska:1500, typ:'kopec' },
+  'Dereše':            { gps:[48.9403, 19.5744], vyska:2004, typ:'kopec' },
   'Javorie':           { gps:[48.9732083, 19.6328446], vyska:1487, typ:'sedlo' },
   'Krahule':           { gps:[48.7373542, 18.9307708], vyska:'cca 750 (over si)', typ:'mesto' },
-  'Staré Hory':        { gps:[48.8385542, 19.1147881], vyska:482, typ:'mesto' }
+  'Staré Hory':        { gps:[48.8385542, 19.1147881], vyska:482, typ:'mesto' },
+  'Stoh':              { gps:[49.2118, 19.0938], vyska:1607, typ:'kopec' },
+  'Krížna':            { gps:[48.87676, 19.07876], vyska:1574, typ:'kopec' },
+  'Ostredok':          { gps:[48.89917, 19.08167], vyska:1596, typ:'kopec' },
+  'Borišov':           { gps:[48.941167, 19.0895], vyska:1510, typ:'kopec' }
 };
 
-/* vrcholy z BODY, ktoré sa kreslia ako samostatné body na mape (orientačné, nie na nocľah) */
-const VRCHOLY = Object.entries(BODY).filter(([,b]) => b.typ === 'kopec').map(([name,b]) => ({ name, gps:b.gps, vyska:b.vyska }));
+/* vrcholy, sedlá, plesá a jaskyne z BODY, ktoré sa kreslia ako samostatné orientačné body na mape (nie na nocľah) */
+const ORIENT_SHAPE = { kopec:'triangle', sedlo:'diamond', pleso:'ring', jaskyna:'dotring' };
+const ORIENT_BODY = Object.entries(BODY).filter(([,b]) => b.typ in ORIENT_SHAPE).map(([name,b]) => ({ name, gps:b.gps, vyska:b.vyska, typ:b.typ }));
 
 const BOD_TYPY = {
   chata:  { ico:'⌂', nazov:'Chata' },
@@ -5398,7 +5414,7 @@ function presets(){
   }).filter(Boolean)];
 }
 let vb = { x:0, y:0, w:MAP_W, h:MAP_H }, mapSelected = null;
-let chosenRegion = 'Celé Slovensko', mapFrame=0;
+let chosenRegion = 'Celé Slovensko', mapFrame=0, showTerrain=false;
 function cancelMapTravel(){
   cancelAnimationFrame(mapFrame);mapFrame=0;
   document.getElementById('map').classList.remove('travelling');
@@ -5453,8 +5469,14 @@ function mapLabels(entries,k,svg) {
     const label=top!==undefined;
     if(label) used.push({x:left,y:top,w,h});
     const lx=(left-ax), ly=(top-ay), color=e.type ? `var(--${e.type}-m)` : 'var(--forest)';
-    const icon = e.peak
-      ? `<path d="M0 -7 L5.5 4 L-5.5 4 Z" fill="${color}" stroke="var(--surface)" stroke-width="1.4" stroke-linejoin="round"/>`
+    const icon = e.shape==='triangle'
+      ? `<path d="M0 -4.3 L3.4 2.6 L-3.4 2.6 Z" fill="${color}" stroke="var(--surface)" stroke-width="1" stroke-linejoin="round"/>`
+      : e.shape==='diamond'
+      ? `<path d="M0 -4 L4 0 L0 4 L-4 0 Z" fill="${color}" stroke="var(--surface)" stroke-width="1" stroke-linejoin="round"/>`
+      : e.shape==='ring'
+      ? `<circle r="3.4" fill="var(--surface)" stroke="${color}" stroke-width="1.6"/>`
+      : e.shape==='dotring'
+      ? `<circle r="3.4" fill="var(--surface)" stroke="${color}" stroke-width="1.4"/><circle r="1.2" fill="${color}"/>`
       : `<circle r="${e.selected?7:5}" fill="${color}" stroke="var(--surface)" stroke-width="2"/>`;
     return `<g class="m-place" ${e.attrs} ${e.peak ? '' : 'role="button" tabindex="0"'} aria-label="${esc(name)}" transform="translate(${e.x} ${e.y}) scale(${k})">
       <title>${esc(name)}</title>
@@ -5499,9 +5521,11 @@ function renderMap(){
     const [x,y]=proj(lo,la);
     return `<g transform="translate(${x} ${y}) scale(${k})"><circle r="1.8" fill="var(--ink)"/><text x="4" y="3" class="sheet-city" font-size="10">${name}</text></g>`;
   }).join('');
-  const peaks=overview ? [] : VRCHOLY.map(v=>{
+  const regionW=ps.find(p=>p.label===chosenRegion)?.w;
+  const closeEnough=!overview && (!regionW || vb.w<regionW*.65);
+  const peaks=(!closeEnough || !showTerrain) ? [] : ORIENT_BODY.map(v=>{
     const [x,y]=proj(v.gps[1],v.gps[0]);
-    return {x,y,name:v.name,type:'kopec',vyska:v.vyska,peak:true,selected:false,attrs:`data-peak="${esc(v.name)}"`};
+    return {x,y,name:v.name,type:v.typ,shape:ORIENT_SHAPE[v.typ],vyska:v.vyska,peak:true,selected:false,attrs:`data-peak="${esc(v.name)}"`};
   });
   const entries=overview ? ps.slice(1).flatMap((p,i)=>{
     const group=list.filter(item=>item.pohorie===p.label);
@@ -5556,9 +5580,20 @@ function initMap(){
   $('#mapPresets').innerHTML = presets().map((p, i) => `<button class="chip" data-preset="${i}">${p.label}</button>`).join('');
   $$('#mapPresets .chip').forEach(b => b.addEventListener('click', () => zoomPreset(+b.dataset.preset)));
   if($('#mapLegend')) $('#mapLegend').innerHTML = Object.entries(TYPY).map(([k,t]) => `<span class="row" style="gap:5px"><span class="dot" style="background:var(--${k}-m)"></span>${t.nazov}</span>`).join('')
-    + `<span class="row" style="gap:5px"><span class="dot" style="background:var(--kopec-m);border-radius:0;clip-path:polygon(50% 0%,100% 100%,0% 100%)"></span>Vrchol</span>`;
+    + Object.entries(ORIENT_SHAPE).map(([k,shape]) => {
+        const style = shape==='triangle' ? `background:var(--${k}-m);border-radius:0;clip-path:polygon(50% 0%,100% 100%,0% 100%)`
+          : shape==='diamond' ? `background:var(--${k}-m);border-radius:0;clip-path:polygon(50% 0%,100% 50%,50% 100%,0% 50%)`
+          : shape==='ring' ? `background:var(--surface);border:2px solid var(--${k}-m);box-sizing:border-box`
+          : `background:var(--${k}-m);border:2px solid var(--surface);box-sizing:border-box`;
+        return `<span class="row" style="gap:5px"><span class="dot" style="${style}"></span>${BOD_TYPY[k].nazov}</span>`;
+      }).join('');
   $('#zoomIn').addEventListener('click', () => setView(vb.x + vb.w/2, vb.y + vb.h/2, vb.w / 1.6));
   $('#zoomOut').addEventListener('click', () => setView(vb.x + vb.w/2, vb.y + vb.h/2, vb.w * 1.6));
+  $('#terrainToggle').addEventListener('click', () => {
+    showTerrain = !showTerrain;
+    $('#terrainToggle').setAttribute('aria-pressed', String(showTerrain));
+    renderMap();
+  });
   // ťahanie myšou aj prstom; klik bez pohybu = výber
   new ResizeObserver(() => { if(svg.clientWidth) renderMap(); }).observe(svg);
   let drag = null;
