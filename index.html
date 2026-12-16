@@ -5462,7 +5462,8 @@ function mapLabels(entries,k,svg) {
     const ax=(e.x-vb.x)/k, ay=(e.y-vb.y)/k;
     if(ax < -10 || ay < -10 || ax > width+10 || ay > height+10) return '';
     const name = e.count ? e.name+' · '+e.count : e.peak && e.vyska ? e.name+' · '+e.vyska+' m' : e.name;
-    const w=Math.min(width-12,name.length*6.9+14), h=21;
+    const peak=!!e.peak, fs=peak?10:11.5;
+    const w=Math.min(width-12,name.length*(peak?5.8:6.9)+12), h=peak?18:21;
     const left=Math.max(5,Math.min(width-w-5, ax-w/2));
     const candidates=[-32,12,-58,38,-84,64,-110,90].map(dy => Math.max(5,Math.min(height-h-5,ay+dy)));
     const top=candidates.find(y=>!occupied(left,y,w,h));
@@ -5478,11 +5479,13 @@ function mapLabels(entries,k,svg) {
       : e.shape==='dotring'
       ? `<circle r="3.4" fill="var(--surface)" stroke="${color}" stroke-width="1.4"/><circle r="1.2" fill="${color}"/>`
       : `<circle r="${e.selected?7:5}" fill="${color}" stroke="var(--surface)" stroke-width="2"/>`;
+    const boxFill = e.count ? 'var(--forest)' : peak ? `var(--${e.type})` : 'var(--surface)';
+    const textFill = e.count ? 'var(--surface)' : peak ? color : 'var(--ink)';
     return `<g class="m-place" ${e.attrs} ${e.peak ? '' : 'role="button" tabindex="0"'} aria-label="${esc(name)}" transform="translate(${e.x} ${e.y}) scale(${k})">
       <title>${esc(name)}</title>
-      ${label ? `<path d="M0 0 L0 ${ly+h/2} H${lx+w/2}" fill="none" stroke="var(--ink)" stroke-width=".85"/>
-      <rect x="${lx}" y="${ly}" width="${w}" height="${h}" rx="1" fill="${e.count?'var(--forest)':'var(--surface)'}"/>
-      <text x="${lx+w/2}" y="${ly+14}" text-anchor="middle" font-size="11.5" font-weight="600" fill="${e.count?'var(--surface)':'var(--ink)'}">${esc(name)}</text>` : ''}
+      ${label ? `<path d="M0 0 L0 ${ly+h/2} H${lx+w/2}" fill="none" stroke="var(--ink)" stroke-width="${peak?.6:.85}" stroke-opacity="${peak?.5:1}"/>
+      <rect x="${lx}" y="${ly}" width="${w}" height="${h}" rx="${peak?3:1}" fill="${boxFill}" ${peak?`stroke="${color}" stroke-width=".6"`:''}/>
+      <text x="${lx+w/2}" y="${ly+(peak?13:14)}" text-anchor="middle" font-size="${fs}" font-weight="${peak?500:600}" fill="${textFill}">${esc(name)}</text>` : ''}
       <circle r="13" fill="transparent"/>${icon}
     </g>`;
   }).join('');
@@ -5521,8 +5524,13 @@ function renderMap(){
     const [x,y]=proj(lo,la);
     return `<g transform="translate(${x} ${y}) scale(${k})"><circle r="1.8" fill="var(--ink)"/><text x="4" y="3" class="sheet-city" font-size="10">${name}</text></g>`;
   }).join('');
-  const regionW=ps.find(p=>p.label===chosenRegion)?.w;
-  const closeEnough=!overview && (!regionW || vb.w<regionW*.65);
+  const vcx=vb.x+vb.w/2, vcy=vb.y+vb.h/2;
+  const nearestRegion=ps.slice(1).reduce((best,p)=>{
+    const d=(p.cx-vcx)**2+(p.cy-vcy)**2;
+    return (!best || d<best.d) ? {p,d} : best;
+  },null)?.p;
+  const regionW=nearestRegion?.w;
+  const closeEnough=!overview && (!regionW || vb.w<regionW*.5);
   const peaks=(!closeEnough || !showTerrain) ? [] : ORIENT_BODY.map(v=>{
     const [x,y]=proj(v.gps[1],v.gps[0]);
     return {x,y,name:v.name,type:v.typ,shape:ORIENT_SHAPE[v.typ],vyska:v.vyska,peak:true,selected:false,attrs:`data-peak="${esc(v.name)}"`};
