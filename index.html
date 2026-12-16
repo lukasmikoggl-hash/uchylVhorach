@@ -5141,6 +5141,20 @@ async function submitAccount(e){
   } catch(error){ accountStatus(authError(error)); }
   finally { authBusy = false; updateAccountUI(); }
 }
+async function trackUsage(userId){
+  try {
+    const sel = await routeClient.from('profiles').select('login_count,last_active_at').eq('id',userId).maybeSingle();
+    if(sel.error) { console.error('trackUsage select error',sel.error); return; }
+    const data = sel.data;
+    const last = data?.last_active_at ? Date.parse(data.last_active_at) : 0;
+    const isNewUse = Date.now() - last > 4*60*60*1000;
+    const upd = await routeClient.from('profiles').update({
+      last_active_at:new Date().toISOString(),
+      ...(isNewUse ? {login_count:(data?.login_count || 0) + 1} : {})
+    }).eq('id',userId);
+    if(upd.error) console.error('trackUsage update error',upd.error);
+  } catch(e) { console.error('trackUsage exception',e); }
+}
 async function logoutAccount(){
   if(!account || authBusy) return;
   authBusy = true;
@@ -5226,6 +5240,7 @@ function initRouteAccounts(){
       routeClient = window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
       // Klient musí spracovať potvrdzovací odkaz skôr, než navigácia prepíše fragment URL.
       routeClient.auth.onAuthStateChange((event,session) => {
+        if((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session?.user) void trackUsage(session.user.id);
         setTimeout(() => {
           acceptSession(session);
           if(keepAuthHash){
